@@ -8,7 +8,6 @@ import {
     LayoutDashboard,
     LayoutGrid,
     List,
-    Megaphone,
     MessageSquare,
     Newspaper,
     PenSquare,
@@ -190,7 +189,6 @@ function AdminNav({ pendingCommentsCount }: { pendingCommentsCount: number }) {
         { title: 'Articles',            href: '/admin/articles',          icon: Newspaper  },
         { title: 'Pages',               href: '/pages',                   icon: FileText   },
         { title: 'Categories',          href: '/categories',              icon: BookOpen   },
-        { title: 'Advertisements',      href: '/admin/advertisements',    icon: Megaphone  },
         { title: 'Media Library',       href: '/admin/media',             icon: HardDrive  },
         { title: 'Settings',            href: '/settings/profile',        icon: Settings   },
     ];
