@@ -34,6 +34,7 @@
         <title inertia>{{ config('app.name', 'Laravel') }}</title>
 
         <link rel="icon" href="/logo5.png" type="image/png">
+        <link rel="icon" href="/logo5.webp" type="image/webp">
         <link rel="apple-touch-icon" href="/logo5.png">
 
         <link rel="preconnect" href="https://fonts.bunny.net">

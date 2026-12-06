@@ -292,7 +292,10 @@ export default function PublicHeader({ navCategories }: Props) {
                 <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4">
                     {/* Logo */}
                     <Link href="/" className="flex shrink-0 items-center">
-                        <img src="/logo5.png" alt="logo" className="h-14 w-auto object-contain" />
+                        <picture className="contents">
+                            <source srcSet="/logo5.webp" type="image/webp" />
+                            <img src="/logo5.png" alt="logo" className="h-14 w-auto object-contain" />
+                        </picture>
                     </Link>
 
                     {/* Desktop Search Bar (center) */}
@@ -448,7 +451,10 @@ export default function PublicHeader({ navCategories }: Props) {
                     <SheetHeader className="border-b border-gray-100 px-5 py-4 dark:border-gray-800">
                         <SheetTitle>
                             <Link href="/" className="flex items-center" onClick={() => setMobileOpen(false)}>
-                                <img src="/logo5.png" alt="logo" className="h-12 w-auto object-contain" />
+                                <picture className="contents">
+                                    <source srcSet="/logo5.webp" type="image/webp" />
+                                    <img src="/logo5.png" alt="logo" className="h-12 w-auto object-contain" />
+                                </picture>
                             </Link>
                         </SheetTitle>
                         <SheetDescription className="sr-only">Navigation menu</SheetDescription>

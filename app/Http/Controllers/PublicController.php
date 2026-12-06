@@ -69,32 +69,33 @@ class PublicController extends Controller
 
     public function home(): Response
     {
-        $featured = $this->articleCards()
+        $columns = [
+            'articles.id', 'articles.title', 'articles.slug', 'articles.excerpt',
+            'articles.featured_image', 'articles.views', 'articles.published_at',
+        ];
+        $cardData = static fn (Article $article) => $article->setAppends(['featured_image_url'])
+            ->makeHidden(['featured_image', 'pivot'])
+            ->toArray();
+
+        $latest = $this->articleCards()->select($columns)
             ->with('categories:id,name,color,slug')
             ->limit(6)
             ->get()
-            ->map(fn (Article $a) => $this->articleCardData($a));
+            ->map($cardData);
 
-        $latest = $this->articleCards()
-            ->with('categories:id,name,color,slug')
-            ->latest('published_at')
-            ->limit(10)
-            ->get()
-            ->map(fn (Article $a) => $this->articleCardData($a));
-
-        $trending = $this->articleCards()
+        $trending = $this->articleCards()->select($columns)
             ->with('categories:id,name,color,slug')
             ->orderByDesc('views')
             ->limit(10)
             ->get()
-            ->map(fn (Article $a) => $this->articleCardData($a));
+            ->map($cardData);
 
-        $editorPicks = $this->articleCards()
+        $editorPicks = $this->articleCards()->select($columns)
             ->with('categories:id,name,color,slug')
             ->inRandomOrder()
             ->limit(4)
             ->get()
-            ->map(fn (Article $a) => $this->articleCardData($a));
+            ->map($cardData);
 
         // Load the top four articles per category in one eager-load query.
         $categoryGroups = Category::active()
@@ -102,20 +103,19 @@ class PublicController extends Controller
             ->orderBy('order')
             ->limit(6)
             ->with(['articles' => fn ($articles) => $articles
-                ->select(self::CARD_COLUMNS)
+                ->select($columns)
                 ->published()
                 ->with('categories:id,name,color,slug')
                 ->limit(4)])
             ->get(['id', 'name', 'slug', 'color', 'icon', 'description'])
             ->map(fn (Category $category) => [
                 ...$category->attributesToArray(),
-                'articles' => $category->articles->map(fn (Article $article) => $this->articleCardData($article)),
+                'articles' => $category->articles->map($cardData),
             ])
             ->filter(fn ($group) => count($group['articles']) > 0)
             ->values();
 
         return Inertia::render('public/Home', [
-            'featured'       => $featured,
             'latest'         => $latest,
             'trending'       => $trending,
             'editorPicks'    => $editorPicks,

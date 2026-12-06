@@ -26,7 +26,10 @@ export default function PublicLayout({ children }: Props) {
                     <div className="grid gap-8 md:grid-cols-3">
                         <div>
                             <div className="mb-3">
-                                <img src="/logo5.png" alt="logo" className="h-12 w-auto object-contain" />
+                                <picture className="contents">
+                                    <source srcSet="/logo5.webp" type="image/webp" />
+                                    <img src="/logo5.png" alt="logo" className="h-12 w-auto object-contain" />
+                                </picture>
                             </div>
                             <p className="text-sm leading-relaxed">
                                 Your trusted source for the latest news, breaking stories, and in-depth reporting.

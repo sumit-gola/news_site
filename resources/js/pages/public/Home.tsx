@@ -5,15 +5,16 @@ import React from 'react';
 import PublicLayout from '@/layouts/public-layout';
 import type { ArticleCard, Category } from '@/types';
 
+type HomeArticle = Omit<ArticleCard, 'updated_at' | 'meta'>;
+
 interface CategoryGroup extends Category {
-    articles: ArticleCard[];
+    articles: HomeArticle[];
 }
 
 interface Props {
-    featured: ArticleCard[];
-    latest: ArticleCard[];
-    trending: ArticleCard[];
-    editorPicks: ArticleCard[];
+    latest: HomeArticle[];
+    trending: HomeArticle[];
+    editorPicks: HomeArticle[];
     categoryGroups: CategoryGroup[];
 }
 
@@ -44,7 +45,7 @@ function CategoryBadge({ category, small }: { category: Pick<Category, 'name' | 
 
 // ── Breaking News Ticker ──────────────────────────────────────────────────────
 
-function BreakingTicker({ articles }: { articles: ArticleCard[] }) {
+function BreakingTicker({ articles }: { articles: HomeArticle[] }) {
     if (!articles.length) return null;
     // Duplicate items for a seamless infinite loop (CSS translateX -50%)
     const items = [...articles, ...articles];
@@ -76,7 +77,7 @@ function BreakingTicker({ articles }: { articles: ArticleCard[] }) {
 
 // ── Hero Slider ───────────────────────────────────────────────────────────────
 
-function HeroSlider({ articles }: { articles: ArticleCard[] }) {
+function HeroSlider({ articles }: { articles: HomeArticle[] }) {
     const [current, setCurrent] = useState(0);
     const [animating, setAnimating] = useState(false);
 
@@ -203,7 +204,7 @@ function SectionHeader({ title, color, href }: { title: string; color?: string |
 
 // ── Latest News Sidebar ───────────────────────────────────────────────────────
 
-function LatestSidebar({ articles }: { articles: ArticleCard[] }) {
+function LatestSidebar({ articles }: { articles: HomeArticle[] }) {
     return (
         <aside className="flex flex-col gap-0 rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
             <div className="flex items-center gap-2 border-b border-gray-100 px-4 py-3 dark:border-gray-800">
@@ -235,7 +236,7 @@ function LatestSidebar({ articles }: { articles: ArticleCard[] }) {
 
 // ── Trending Bar ──────────────────────────────────────────────────────────────
 
-function TrendingBar({ articles }: { articles: ArticleCard[] }) {
+function TrendingBar({ articles }: { articles: HomeArticle[] }) {
     if (!articles.length) return null;
     return (
         <div className="flex items-stretch overflow-hidden rounded-xl border border-orange-100 bg-gradient-to-r from-orange-50 to-amber-50 dark:border-orange-900/30 dark:from-orange-950/30 dark:to-amber-950/20">
@@ -263,13 +264,13 @@ function TrendingBar({ articles }: { articles: ArticleCard[] }) {
 
 // ── Card Variants ─────────────────────────────────────────────────────────────
 
-function MiniCard({ article, color }: { article: ArticleCard; color?: string | null }) {
+function MiniCard({ article, color }: { article: HomeArticle; color?: string | null }) {
     const cat = article.categories?.[0];
     return (
         <Link href={`/news/${article.slug}`} className="group flex gap-3 rounded-lg p-2 transition hover:bg-gray-50 dark:hover:bg-gray-800/60">
             <div className="size-20 shrink-0 overflow-hidden rounded-lg bg-gray-100 dark:bg-gray-800">
                 {article.featured_image_url ? (
-                    <img src={article.featured_image_url} alt={article.title} className="size-full object-cover transition group-hover:scale-105" />
+                    <img src={article.featured_image_url} alt={article.title} loading="lazy" decoding="async" className="size-full object-cover transition group-hover:scale-105" />
                 ) : (
                     <div className="flex size-full items-center justify-center" style={{ backgroundColor: `${color ?? '#dc2626'}18` }}>
                         <span className="text-lg font-black" style={{ color: `${color ?? '#dc2626'}50` }}>{article.title[0]}</span>
@@ -343,7 +344,7 @@ function CategorySection({ group }: { group: CategoryGroup }) {
 
 // ── Most Read Panel ───────────────────────────────────────────────────────────
 
-function MostRead({ articles }: { articles: ArticleCard[] }) {
+function MostRead({ articles }: { articles: HomeArticle[] }) {
     if (!articles.length) return null;
     return (
         <aside className="rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
@@ -377,7 +378,7 @@ function MostRead({ articles }: { articles: ArticleCard[] }) {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
-export default function Home({ featured, latest, trending, editorPicks, categoryGroups }: Props) {
+export default function Home({ latest, trending, editorPicks, categoryGroups }: Props) {
     const { navCategories } = usePage<{ navCategories: Category[] }>().props;
     const [email, setEmail] = useState('');
     const [subscribed, setSubscribed] = useState(false);
@@ -402,10 +403,10 @@ export default function Home({ featured, latest, trending, editorPicks, category
                 {/* Hero + Latest sidebar */}
                 <div className="grid gap-6 lg:grid-cols-3">
                     <div className="lg:col-span-2">
-                        <HeroSlider articles={featured.slice(0, 5)} />
+                        <HeroSlider articles={latest.slice(0, 5)} />
                     </div>
                     <div>
-                        <LatestSidebar articles={featured.slice(0, 6)} />
+                        <LatestSidebar articles={latest} />
                     </div>
                 </div>
 
@@ -421,7 +422,7 @@ export default function Home({ featured, latest, trending, editorPicks, category
                         <section className="lg:col-span-2">
                             <SectionHeader title="Latest Stories" href="/news" />
                             <div className="grid gap-4 md:grid-cols-2">
-                                {latest.slice(0, 6).map((article) => (
+                                {latest.map((article) => (
                                     <React.Fragment key={article.id}>
                                         <MiniCard article={article} color={article.categories?.[0]?.color} />
                                     </React.Fragment>
@@ -482,7 +483,7 @@ export default function Home({ featured, latest, trending, editorPicks, category
                 )}
 
                 {/* Empty state */}
-                {!featured.length && !categoryGroups.length && (
+                {!latest.length && !categoryGroups.length && (
                     <div className="mt-24 text-center text-gray-400">
                         <Flame className="mx-auto mb-4 size-14 opacity-20" />
                         <p className="text-xl font-bold">No published articles yet.</p>

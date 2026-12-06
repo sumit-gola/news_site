@@ -12,18 +12,19 @@ test('homepage category cards keep the latest four published articles without lo
     $category = Category::create(['name' => 'News', 'slug' => 'news']);
     $secondCategory = Category::create(['name' => 'More News', 'slug' => 'more-news', 'order' => 1]);
 
-    foreach (range(1, 5) as $day) {
+    foreach (range(1, 7) as $day) {
         $story = $author->articles()->create([
             'title' => "Story {$day}",
             'slug' => "story-{$day}",
+            'excerpt' => "Excerpt for story {$day}.",
             'content' => '<p>Full story body.</p>',
             'status' => 'published',
-            'published_at' => now()->subDays(6 - $day),
+            'published_at' => now()->subDays(8 - $day),
         ]);
 
         $story->categories()->attach($category);
 
-        if ($day === 5) {
+        if ($day === 7) {
             $story->categories()->attach($secondCategory);
         }
     }
@@ -36,17 +37,24 @@ test('homepage category cards keep the latest four published articles without lo
     ]);
     $draft->categories()->attach($category);
 
-    $this->get(route('home'))->assertInertia(fn (Assert $page) => $page
+    $this->get(route('home'))->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('public/Home')
+        ->has('latest', 6)
+        ->where('latest.0.slug', 'story-7')
+        ->where('latest.0.excerpt', 'Excerpt for story 7.')
+        ->where('latest.5.slug', 'story-2')
+        ->missing('featured')
+        ->missing('latest.0.thumbnail_url')
         ->has('categoryGroups', 2)
         ->has('categoryGroups.0.articles', 4)
-        ->where('categoryGroups.0.articles.0.slug', 'story-5')
-        ->where('categoryGroups.0.articles.3.slug', 'story-2')
-        ->where('categoryGroups.1.articles.0.slug', 'story-5')
+        ->where('categoryGroups.0.articles.0.slug', 'story-7')
+        ->where('categoryGroups.0.articles.3.slug', 'story-4')
+        ->where('categoryGroups.1.articles.0.slug', 'story-7')
         ->missing('categoryGroups.0.articles.0.content')
         ->missing('categoryGroups.0.articles.0.pivot'));
 
     $this->get(route('public.search', ['q' => 'Story 5']))
+        ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('public/Search')
             ->where('results.total', 1)
@@ -79,7 +87,7 @@ test('article detail preserves bylines, approved threads and the synchronous vie
         ]);
     }
 
-    $this->get(route('news.show', $article->slug))->assertInertia(fn (Assert $page) => $page
+    $this->get(route('news.show', $article->slug))->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('public/ArticleShow')
         ->where('article.content', $article->content)
         ->where('article.author_slug', "news-author-{$author->id}")
@@ -90,6 +98,7 @@ test('article detail preserves bylines, approved threads and the synchronous vie
         ->where('commentsCount', 2));
 
     $this->get(route('public.author.show', "news-author-{$author->id}"))
+        ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('public/Author')
             ->where('stats.total_articles', 1)
@@ -116,6 +125,7 @@ test('editorial listing keeps summary counts independent of the active status fi
     $this->actingAs(User::factory()->create())->get(route('admin.articles.index'))->assertForbidden();
     $this->actingAs($admin)
         ->get(route('admin.articles.index', ['status' => 'pending']))
+        ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/articles/index')
             ->where('summary', ['total' => 4, 'draft' => 1, 'pending' => 1, 'published' => 1, 'rejected' => 1])
