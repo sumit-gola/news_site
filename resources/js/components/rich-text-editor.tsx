@@ -2,22 +2,27 @@ import { CKEditor } from '@ckeditor/ckeditor5-react';
 import { LibraryBig } from 'lucide-react';
 import MediaPickerModal from '@/components/media/MediaPickerModal';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import {
+    AccessibilityHelp,
     Alignment,
     Autoformat,
     AutoImage,
     AutoLink,
     BlockQuote,
     Bold,
+    ButtonView,
     ClassicEditor,
     Code,
     CodeBlock,
     Essentials,
+    FileRepository,
     FindAndReplace,
     FontBackgroundColor,
     FontColor,
     FontFamily,
     FontSize,
+    Fullscreen,
     GeneralHtmlSupport,
     Heading,
     Highlight,
@@ -45,11 +50,11 @@ import {
     PageBreak,
     Paragraph,
     PasteFromOffice,
+    Plugin,
     PictureEditing,
     RemoveFormat,
     SelectAll,
     ShowBlocks,
-    SimpleUploadAdapter,
     SourceEditing,
     SpecialCharacters,
     SpecialCharactersArrows,
@@ -68,9 +73,11 @@ import {
     TableColumnResize,
     TableProperties,
     TableToolbar,
+    TextTransformation,
     TodoList,
     Underline,
     WordCount,
+    type EditorConfig,
 } from 'ckeditor5';
 
 import 'ckeditor5/ckeditor5.css';
@@ -78,6 +85,37 @@ import 'ckeditor5/ckeditor5.css';
 import * as React from 'react';
 
 type WordCountData = { words: number; characters: number };
+
+class ArticleTableTools extends Plugin {
+    static get requires() {
+        return [Table] as const;
+    }
+
+    init() {
+        const editor = this.editor;
+        const tools = [
+            { name: 'selectTableRow', label: 'Select row', toggle: false },
+            { name: 'selectTableColumn', label: 'Select column', toggle: false },
+            { name: 'setTableRowHeader', label: 'Header row', toggle: true },
+            { name: 'setTableColumnHeader', label: 'Header column', toggle: true },
+        ];
+
+        for (const { name, label, toggle } of tools) {
+            editor.ui.componentFactory.add(name, (locale) => {
+                const command = editor.commands.get(name)!;
+                const button = new ButtonView(locale);
+                button.set({ label, withText: true, isToggleable: toggle });
+                button.bind('isEnabled').to(command);
+                if (toggle) button.bind('isOn').to(command, 'value', Boolean);
+                this.listenTo(button, 'execute', () => {
+                    editor.execute(name);
+                    editor.editing.view.focus();
+                });
+                return button;
+            });
+        }
+    }
+}
 
 type RichTextEditorProps = {
     value: string;
@@ -90,6 +128,7 @@ type RichTextEditorProps = {
 };
 
 const BASE_PLUGINS = [
+    AccessibilityHelp,
     Essentials,
     Paragraph,
     Autoformat,
@@ -99,6 +138,8 @@ const BASE_PLUGINS = [
     SelectAll,
     RemoveFormat,
     FindAndReplace,
+    Fullscreen,
+    TextTransformation,
     ShowBlocks,
     SourceEditing,
     WordCount,
@@ -144,6 +185,7 @@ const BASE_PLUGINS = [
     TableCellProperties,
     TableColumnResize,
     TableCaption,
+    ArticleTableTools,
     MediaEmbed,
     SpecialCharacters,
     SpecialCharactersEssentials,
@@ -162,13 +204,12 @@ function buildConfig(
     onWordCount: (data: WordCountData) => void,
     placeholder?: string,
     uploadUrl?: string | false,
-) {
-    const plugins = uploadUrl ? [...BASE_PLUGINS, SimpleUploadAdapter] : BASE_PLUGINS;
-
-    const config: Record<string, unknown> = {
+): EditorConfig {
+    return {
         licenseKey: 'GPL',
-        plugins,
+        plugins: BASE_PLUGINS,
         placeholder,
+        menuBar: { isVisible: true },
         toolbar: {
             items: [
                 'undo', 'redo',
@@ -185,6 +226,7 @@ function buildConfig(
                 '|', 'bulletedList', 'numberedList', 'todoList', 'outdent', 'indent',
                 '|', 'insertImage', 'link', 'insertTable', 'mediaEmbed', 'blockQuote', 'codeBlock', 'htmlEmbed',
                 '|', 'specialCharacters', 'horizontalLine', 'pageBreak',
+                '|', 'fullscreen', 'accessibilityHelp',
             ],
             shouldNotGroupWhenFull: true,
         },
@@ -261,7 +303,8 @@ function buildConfig(
         table: {
             contentToolbar: [
                 'tableColumn', 'tableRow', 'mergeTableCells',
-                'tableProperties', 'tableCellProperties',
+                '|', 'selectTableRow', 'selectTableColumn', 'setTableRowHeader', 'setTableColumnHeader',
+                '|', 'tableProperties', 'tableCellProperties',
                 '|', 'toggleTableCaption',
             ],
         },
@@ -293,17 +336,44 @@ function buildConfig(
             onUpdate: (stats: WordCountData) => onWordCount(stats),
         },
         ...(uploadUrl && {
-            simpleUpload: {
-                uploadUrl,
-                withCredentials: true,
-                headers: {
-                    'X-CSRF-TOKEN': (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content ?? '',
-                },
-            },
+            extraPlugins: [class LaravelImageUpload extends Plugin {
+                static get requires() {
+                    return [FileRepository] as const;
+                }
+
+                init() {
+                    this.editor.plugins.get(FileRepository).createUploadAdapter = (loader) => {
+                        const controller = new AbortController();
+                        return {
+                            upload: async () => {
+                                const file = await loader.file;
+                                if (!file) throw new Error('No image was selected.');
+
+                                const body = new FormData();
+                                body.append('upload', file);
+                                const response = await fetch(uploadUrl, {
+                                    method: 'POST',
+                                    credentials: 'include',
+                                    headers: {
+                                        Accept: 'application/json',
+                                        'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '',
+                                    },
+                                    body,
+                                    signal: controller.signal,
+                                });
+                                const result = await response.json().catch(() => null);
+                                if (!response.ok || typeof result?.url !== 'string') {
+                                    throw new Error(result?.error?.message ?? 'Could not upload the image.');
+                                }
+                                return { default: result.url };
+                            },
+                            abort: () => controller.abort(),
+                        };
+                    };
+                }
+            }],
         }),
     };
-
-    return config;
 }
 
 export function RichTextEditor({
@@ -314,7 +384,9 @@ export function RichTextEditor({
     showMediaPicker = true,
 }: RichTextEditorProps) {
     const [wordCount, setWordCount] = React.useState<WordCountData>({ words: 0, characters: 0 });
+    const readingMinutes = Math.ceil(wordCount.words / 200);
     const [pickerOpen, setPickerOpen] = React.useState(false);
+    const [editorStatus, setEditorStatus] = React.useState<'loading' | 'ready' | 'source' | 'failed'>('loading');
     const editorRef = React.useRef<{ getData: () => string; model: unknown; execute: (cmd: string, opts?: unknown) => void } | null>(null);
 
     const config = React.useMemo(
@@ -339,8 +411,8 @@ export function RichTextEditor({
     return (
         <>
             <div className="ckeditor-shell overflow-hidden rounded-md border border-input bg-background shadow-sm">
-                {showMediaPicker && (
-                    <div className="flex items-center gap-2 border-b border-input bg-muted/30 px-2 py-1.5">
+                <div className="flex items-center justify-between gap-2 border-b border-input bg-muted/30 px-2 py-1.5">
+                    {showMediaPicker && editorStatus === 'ready' && (
                         <Button
                             type="button"
                             variant="outline"
@@ -351,23 +423,54 @@ export function RichTextEditor({
                             <LibraryBig className="size-3.5" />
                             Media Library
                         </Button>
+                    )}
+                    {editorStatus === 'loading' && <span role="status" className="text-xs text-muted-foreground">Loading editor…</span>}
+                    {editorStatus === 'failed' && <span role="status" className="text-xs text-muted-foreground">The visual editor could not load. You can edit the article HTML below.</span>}
+                    <Button type="button" variant="outline" size="sm" className="ml-auto h-7 text-xs" onClick={() => {
+                        editorRef.current = null;
+                        setPickerOpen(false);
+                        setEditorStatus(editorStatus === 'source' || editorStatus === 'failed' ? 'loading' : 'source');
+                    }}>
+                        {editorStatus === 'failed' ? 'Retry visual editor' : editorStatus === 'source' ? 'Visual editor' : 'Edit HTML'}
+                    </Button>
+                </div>
+                {editorStatus === 'source' || editorStatus === 'failed' ? (
+                    <Textarea
+                        aria-label="Article HTML"
+                        className="min-h-96 rounded-none border-0 px-5 py-4 font-mono text-sm"
+                        value={value}
+                        onChange={(event) => onChange(event.target.value)}
+                    />
+                ) : (
+                    <CKEditor
+                        editor={ClassicEditor}
+                        config={config}
+                        data={value}
+                        onReady={(editor) => {
+                            editorRef.current = editor as unknown as typeof editorRef.current;
+                            editor.ui.getEditableElement()?.setAttribute('aria-label', 'Article body');
+                            setEditorStatus('ready');
+                        }}
+                        onError={(error, details) => {
+                            console.error('Article editor failed', error);
+                            editorRef.current = null;
+                            setPickerOpen(false);
+                            if (details.phase === 'initialization' || !details.willEditorRestart) {
+                                setEditorStatus('failed');
+                            } else {
+                                setEditorStatus('loading');
+                            }
+                        }}
+                        onChange={(_event, editor) => onChange(editor.getData())}
+                    />
+                )}
+                {editorStatus === 'ready' && (
+                    <div className="flex items-center justify-end gap-4 border-t border-input px-3 py-1.5 text-xs text-muted-foreground">
+                        <span>{readingMinutes} min read</span>
+                        <span>{wordCount.words.toLocaleString()} words</span>
+                        <span>{wordCount.characters.toLocaleString()} characters</span>
                     </div>
                 )}
-                <CKEditor
-                    editor={ClassicEditor}
-                    config={config}
-                    data={value}
-                    onReady={(editor) => {
-                        editorRef.current = editor as unknown as typeof editorRef.current;
-                    }}
-                    onChange={(_event: unknown, editor: { getData: () => string }) => {
-                        onChange(editor.getData());
-                    }}
-                />
-                <div className="flex items-center justify-end gap-4 border-t border-input px-3 py-1.5 text-xs text-muted-foreground">
-                    <span>{wordCount.words.toLocaleString()} words</span>
-                    <span>{wordCount.characters.toLocaleString()} characters</span>
-                </div>
             </div>
 
             {showMediaPicker && (

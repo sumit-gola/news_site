@@ -197,7 +197,12 @@ export default function ArticleIndex({ articles, filters, statuses, summary, aut
                                             {articles.data.map((article) => (
                                                 <tr key={article.id} className="border-b">
                                                     <td className="py-3 pr-3 align-top">
-                                                        <Link href={`/articles/${article.id}/edit`} className="font-medium hover:underline">{article.title}</Link>
+                                                        <Link
+                                                            href={`/articles/${article.id}${article.permissions?.update ? '/edit' : ''}`}
+                                                            className="font-medium hover:underline"
+                                                        >
+                                                            {article.title}
+                                                        </Link>
                                                         <p className="text-muted-foreground text-xs">/{article.slug}</p>
                                                     </td>
                                                     <td className="py-3 pr-3 align-top">{article.author?.name ?? '-'}</td>

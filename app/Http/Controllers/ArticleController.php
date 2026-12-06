@@ -177,6 +177,17 @@ class ArticleController extends Controller
         ]);
     }
 
+    public function previewEdit(Request $request, Article $article): JsonResponse
+    {
+        $this->authorize('update', $article);
+
+        $validated = $request->validate(['content' => ['nullable', 'string']]);
+
+        return response()->json([
+            'html' => HtmlSanitizer::clean($validated['content'] ?? ''),
+        ]);
+    }
+
     /**
      * Store a newly created article in storage.
      */
@@ -190,7 +201,7 @@ class ArticleController extends Controller
         $validated = $request->validate([
             'title'                      => ['required', 'string', 'max:255'],
             'slug'                       => ['nullable', 'string', 'max:255', Rule::unique('articles', 'slug')],
-            'excerpt'                    => ['required', 'string', 'max:500'],
+            'excerpt'                    => ['sometimes', 'required', 'string', 'max:500'],
             'content'                    => ['required', 'string'],
             'content_format'             => ['sometimes', 'in:markdown'],
             'thumbnail'                  => ['nullable'],
@@ -234,7 +245,7 @@ class ArticleController extends Controller
         // Create metadata
         ArticleMeta::create(array_merge(
             ['article_id' => $article->id],
-            $this->buildMetaPayload($validated),
+            $this->buildMetaPayload($validated, $article->excerpt),
         ));
 
         // Attach categories if provided
@@ -312,7 +323,7 @@ class ArticleController extends Controller
         $validated = $request->validate([
             'title'                      => ['required', 'string', 'max:255'],
             'slug'                       => ['nullable', 'string', 'max:255', Rule::unique('articles', 'slug')->ignore($article->id)],
-            'excerpt'                    => ['required', 'string', 'max:500'],
+            'excerpt'                    => ['sometimes', 'required', 'string', 'max:500'],
             'content'                    => ['required', 'string'],
             'thumbnail'                  => ['nullable'],
             'featured_image'             => ['nullable'],
@@ -345,7 +356,7 @@ class ArticleController extends Controller
         $article->update($this->buildArticlePayload($validated, $article));
 
         // Update metadata
-        $article->meta()->updateOrCreate([], $this->buildMetaPayload($validated));
+        $article->meta()->updateOrCreate([], $this->buildMetaPayload($validated, $article->excerpt));
 
         // Sync categories
         if (isset($validated['category_ids'])) {
@@ -558,11 +569,20 @@ class ArticleController extends Controller
 
     private function buildArticlePayload(array $validated, ?Article $article = null): array
     {
+        $content = HtmlSanitizer::clean($validated['content']);
+        $excerpt = $validated['excerpt'] ?? $article?->excerpt;
+
+        if ($excerpt === null || trim($excerpt) === '') {
+            $separated = preg_replace('~</(?:p|h[1-6]|li|div|blockquote|pre)>|<br\b[^>]*>~i', '$0 ', $content);
+            $plainText = html_entity_decode(strip_tags($separated ?? $content), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $excerpt = Str::limit(Str::squish($plainText), 300);
+        }
+
         return [
             'title'          => trim($validated['title']),
             'slug'           => $this->resolveSlug($validated, $article),
-            'excerpt'        => trim($validated['excerpt']),
-            'content'        => HtmlSanitizer::clean($validated['content']),
+            'excerpt'        => trim($excerpt),
+            'content'        => $content,
             'thumbnail'      => $this->normalizeOptionalValue($validated['thumbnail'] ?? null),
             'featured_image' => $this->normalizeOptionalValue($validated['featured_image'] ?? null),
             'published_at'   => $validated['published_at'] ?? null,
@@ -590,7 +610,7 @@ class ArticleController extends Controller
     /**
      * Build the persisted metadata payload from validated form input.
      */
-    private function buildMetaPayload(array $validated): array
+    private function buildMetaPayload(array $validated, ?string $excerpt): array
     {
         $metaTitle = $this->normalizeOptionalValue($validated['meta_title'] ?? null);
         if ($metaTitle === null) {
@@ -599,7 +619,7 @@ class ArticleController extends Controller
 
         $metaDescription = $this->normalizeOptionalValue($validated['meta_description'] ?? null);
         if ($metaDescription === null) {
-            $metaDescription = Str::limit(trim($validated['excerpt']), 160, '');
+            $metaDescription = Str::limit(trim($excerpt ?? ''), 160, '');
         }
 
         return [

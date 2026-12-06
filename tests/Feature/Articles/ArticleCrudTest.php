@@ -8,6 +8,8 @@ use App\Models\Category;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ArticleCrudTest extends TestCase
@@ -48,17 +50,57 @@ class ArticleCrudTest extends TestCase
     {
         $this->actingAs($this->reporter)->post('/articles', [
             'title' => 'Article editor draft',
-            'excerpt' => 'A short summary.',
             'content' => "## Story heading\n\nA **formatted** paragraph.\n\n![News photo](https://example.com/photo.jpg)",
             'content_format' => 'markdown',
         ])->assertSessionHasNoErrors()->assertRedirect();
 
         $article = Article::where('title', 'Article editor draft')->firstOrFail();
         $this->assertSame('draft', $article->status);
+        $this->assertSame('Story heading A formatted paragraph.', $article->excerpt);
+        $this->assertSame($article->excerpt, $article->meta->meta_description);
         $this->assertStringContainsString('<h2>Story heading</h2>', $article->content);
         $this->assertStringContainsString('<strong>formatted</strong>', $article->content);
         $this->assertStringContainsString('src="https://example.com/photo.jpg"', $article->content);
         $this->assertStringContainsString('alt="News photo"', $article->content);
+
+        $this->actingAs($this->reporter)->postJson("/articles/{$article->id}/preview", [
+            'content' => $article->content . '<p>Unsaved preview text.</p><script>alert(1)</script>',
+        ])->assertOk()->assertJsonPath('html', fn (string $html) =>
+            str_contains($html, '<strong>formatted</strong>')
+            && str_contains($html, '<p>Unsaved preview text.</p>')
+            && !str_contains($html, '<script>')
+        );
+        $this->assertStringNotContainsString('Unsaved preview text.', $article->fresh()->content);
+
+        $disk = Storage::fake('public');
+        $this->actingAs($this->reporter)->post("/articles/{$article->id}", [
+            '_method' => 'PUT',
+            'title' => $article->title,
+            'content' => $article->content . <<<'HTML'
+                <p>Additional text from the edit page.</p>
+                <figure class="table" style="width:80%">
+                    <table><colgroup><col style="width:40%"><col style="width:60%"></colgroup>
+                        <thead><tr><th colspan="2">Results</th></tr></thead>
+                        <tbody><tr><td style="background-color:#dddddd;text-align:right;position:fixed">1</td><td>2</td></tr></tbody>
+                    </table>
+                    <figcaption>Table caption</figcaption>
+                </figure>
+                HTML,
+            'thumbnail' => UploadedFile::fake()->create('thumbnail.png', 4, 'image/png'),
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $article->refresh();
+        $this->assertNotEmpty($article->thumbnail);
+        $disk->assertExists($article->thumbnail);
+        $this->assertStringContainsString('<strong>formatted</strong>', $article->content);
+        $this->assertStringContainsString('src="https://example.com/photo.jpg"', $article->content);
+        $this->assertStringContainsString('<p>Additional text from the edit page.</p>', $article->content);
+        $this->assertStringContainsString('width:40%', $article->content);
+        $this->assertStringContainsString('colspan="2"', $article->content);
+        $this->assertStringContainsString('text-align:right', $article->content);
+        $this->assertStringContainsString('background-color:#dddddd', $article->content);
+        $this->assertStringContainsString('<figcaption>Table caption</figcaption>', $article->content);
+        $this->assertStringNotContainsString('position:fixed', $article->content);
     }
 
     public function test_guest_cannot_create_article(): void

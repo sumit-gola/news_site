@@ -190,6 +190,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('articles', [ArticleController::class, 'store'])->name('articles.store');
     Route::get('articles/{article}', [ArticleController::class, 'show'])->name('articles.show');
     Route::get('articles/{article}/edit', [ArticleController::class, 'edit'])->name('articles.edit');
+    Route::post('articles/{article}/preview', [ArticleController::class, 'previewEdit'])->name('articles.preview-edit');
     Route::put('articles/{article}', [ArticleController::class, 'update'])->name('articles.update');
     Route::delete('articles/{article}', [ArticleController::class, 'destroy'])->name('articles.destroy');
     Route::post('articles/{article}/submit', [ArticleController::class, 'submit'])->name('articles.submit');

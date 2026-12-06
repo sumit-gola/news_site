@@ -1,25 +1,15 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import * as React from 'react';
 import {
-    Bold,
     Calendar,
     Check,
     ChevronDown,
     ChevronRight,
-    Code,
-    Eye,
     Globe,
     Hash,
-    Heading2,
     Image as ImageIcon,
-    Italic,
     Layers,
-    LibraryBig,
     Link2,
-    List,
-    ListOrdered,
-    Pencil,
-    Quote,
     RefreshCw,
     Send,
     Tag,
@@ -27,7 +17,7 @@ import {
     X,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import MediaPickerModal from '@/components/media/MediaPickerModal';
+import ArticleBodyEditor from '@/components/article-body-editor';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -47,7 +37,6 @@ type Props = {
 type ArticleFormData = {
     title: string;
     slug: string;
-    excerpt: string;
     content: string;
     content_format: 'markdown';
     thumbnail: File | null;
@@ -125,7 +114,6 @@ export default function CreateArticle({ categories, tags, languages = { en: 'Eng
     const { data, setData, post, processing, errors } = useForm<ArticleFormData>({
         title: '',
         slug: '',
-        excerpt: '',
         content: '',
         content_format: 'markdown',
         thumbnail: null,
@@ -142,43 +130,7 @@ export default function CreateArticle({ categories, tags, languages = { en: 'Eng
         canonical_url: '',
     });
 
-    const bodyRef = React.useRef<HTMLTextAreaElement>(null);
-    const bodyImageInput = React.useRef<HTMLInputElement>(null);
-    const [bodyMediaOpen, setBodyMediaOpen] = React.useState(false);
-    const [bodyImageUrlOpen, setBodyImageUrlOpen] = React.useState(false);
-    const [bodyImageUrl, setBodyImageUrl] = React.useState('');
-    const [bodyImageAlt, setBodyImageAlt] = React.useState('');
-    const [bodyImageError, setBodyImageError] = React.useState('');
     const [bodyImageUploading, setBodyImageUploading] = React.useState(false);
-    const [showBodyPreview, setShowBodyPreview] = React.useState(false);
-    const [bodyPreview, setBodyPreview] = React.useState<{ html: string } | { error: string } | null>(null);
-
-    React.useEffect(() => {
-        if (!showBodyPreview || !data.content.trim()) return;
-
-        const controller = new AbortController();
-        fetch('/articles/preview', {
-            method: 'POST',
-            headers: {
-                Accept: 'application/json',
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '',
-            },
-            body: JSON.stringify({ content: data.content }),
-            signal: controller.signal,
-        })
-            .then(async (response) => {
-                if (!response.ok) throw new Error('Preview request failed.');
-                const { html } = await response.json();
-                if (!controller.signal.aborted) setBodyPreview({ html });
-            })
-            .catch(() => {
-                if (!controller.signal.aborted) setBodyPreview({ error: 'Could not load the preview. Select Edit and try again.' });
-            });
-
-        return () => controller.abort();
-    }, [showBodyPreview, data.content]);
-
     const [tagInput, setTagInput] = React.useState('');
     const [dirtySlug, setDirtySlug] = React.useState(false);
     const [isCategoryOpen, setIsCategoryOpen] = React.useState(false);
@@ -260,85 +212,6 @@ export default function CreateArticle({ categories, tags, languages = { en: 'Eng
         if (bodyImageUploading) return;
         post('/articles');
     };
-
-    const formatBody = (prefix: string, suffix: string, placeholder: string, block = false) => {
-        const input = bodyRef.current;
-        if (!input) return;
-
-        const { selectionStart, selectionEnd } = input;
-        const selected = data.content.slice(selectionStart, selectionEnd) || placeholder;
-        const before = data.content.slice(0, selectionStart);
-        const after = data.content.slice(selectionEnd);
-        const start = block && before && !before.endsWith('\n') ? '\n' : '';
-        const end = block && after && !after.startsWith('\n') ? '\n' : '';
-        const replacement = block ? selected.split('\n').join('\n' + prefix) : selected;
-
-        setData('content', before + start + prefix + replacement + suffix + end + after);
-        requestAnimationFrame(() => {
-            const offset = selectionStart + start.length + prefix.length;
-            input.focus();
-            input.setSelectionRange(offset, offset + replacement.length);
-        });
-    };
-
-    const insertBodyImage = (url: string, altText: string) => {
-        const input = bodyRef.current;
-        if (!input) return false;
-
-        let source: URL;
-        try {
-            const address = url.trim();
-            if (!/^(https?:\/\/|\/)/i.test(address)) throw new Error();
-            source = new URL(address, window.location.origin);
-            if (!['http:', 'https:'].includes(source.protocol)) throw new Error();
-        } catch {
-            setBodyImageError('Enter a valid HTTP or HTTPS image URL.');
-            return false;
-        }
-
-        const alt = altText.replace(/[\r\n]+/g, ' ').replace(/[\\[\]]/g, '\\$&');
-        const position = input.selectionEnd;
-        const before = input.value.slice(0, position);
-        const after = input.value.slice(position);
-        const image = `${before ? '\n\n' : ''}![${alt}](<${source.href}>)\n\n`;
-        setData('content', before + image + after);
-        setBodyImageError('');
-        requestAnimationFrame(() => {
-            input.focus();
-            input.setSelectionRange(position + image.length, position + image.length);
-        });
-        return true;
-    };
-
-    const uploadBodyImage = async (file: File) => {
-        setBodyImageError('');
-        setBodyImageUploading(true);
-        try {
-            const body = new FormData();
-            body.append('upload', file);
-            const response = await fetch('/editor/images/upload', {
-                method: 'POST',
-                headers: {
-                    Accept: 'application/json',
-                    'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '',
-                },
-                body,
-            });
-            const result = await response.json();
-            if (!response.ok || typeof result.url !== 'string') {
-                throw new Error(result.error?.message ?? 'Could not upload the image.');
-            }
-            insertBodyImage(result.url, '');
-        } catch (error) {
-            setBodyImageError(error instanceof Error && !(error instanceof SyntaxError) ? error.message : 'Could not upload the image.');
-        } finally {
-            setBodyImageUploading(false);
-        }
-    };
-
-    const excerptLen = data.excerpt.length;
-    const bodyWordCount = data.content.trim().match(/\S+/gu)?.length ?? 0;
-    const bodyCharacterCount = Array.from(data.content).length;
 
     // Reusable image upload slot
     const ImageSlot = ({
@@ -445,132 +318,12 @@ export default function CreateArticle({ categories, tags, languages = { en: 'Eng
                             </div>
                         </div>
 
-                        {/* Excerpt */}
-                        <Card>
-                            <CardContent className="pt-3 pb-3">
-                                <Textarea
-                                    value={data.excerpt}
-                                    onChange={(e) => setData('excerpt', e.target.value)}
-                                    placeholder="Brief summary shown in article cards and search results…"
-                                    className="h-16 resize-none text-sm"
-                                    maxLength={300}
-                                />
-                                <div className="mt-1 flex items-center justify-between">
-                                    {errors.excerpt
-                                        ? <p className="text-destructive text-[11px]">{errors.excerpt}</p>
-                                        : <span className="text-[10px] text-muted-foreground">Excerpt / Summary</span>}
-                                    <span className={`text-[11px] tabular-nums ${excerptLen > 280 ? 'text-orange-500' : 'text-muted-foreground'}`}>
-                                        {excerptLen}/300
-                                    </span>
-                                </div>
-                            </CardContent>
-                        </Card>
-
-                        {/* Content */}
-                        <Card>
-                            <CardContent className="pt-3 pb-3">
-                                <div className="overflow-hidden rounded-lg border border-input bg-background shadow-xs">
-                                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-input bg-muted/45 px-2 py-1.5">
-                                        <fieldset className="flex min-w-0 flex-wrap items-center gap-0.5" aria-label="Article formatting" disabled={showBodyPreview || bodyImageUploading}>
-                                            {[
-                                                [
-                                                    { label: 'Heading', icon: Heading2, action: () => formatBody('## ', '', 'Heading', true) },
-                                                    { label: 'Bold', icon: Bold, action: () => formatBody('**', '**', 'bold text') },
-                                                    { label: 'Italic', icon: Italic, action: () => formatBody('*', '*', 'italic text') },
-                                                ],
-                                                [
-                                                    { label: 'Bullet list', icon: List, action: () => formatBody('- ', '', 'List item', true) },
-                                                    { label: 'Numbered list', icon: ListOrdered, action: () => formatBody('1. ', '', 'List item', true) },
-                                                    { label: 'Quote', icon: Quote, action: () => formatBody('> ', '', 'Quote', true) },
-                                                    { label: 'Inline code', icon: Code, action: () => formatBody('`', '`', 'code') },
-                                                    { label: 'Link', icon: Link2, action: () => formatBody('[', '](https://example.com)', 'Link text') },
-                                                ],
-                                                [
-                                                    { label: 'Media Library', icon: LibraryBig, action: () => setBodyMediaOpen(true) },
-                                                    { label: 'Upload image', icon: Upload, action: () => bodyImageInput.current?.click() },
-                                                ],
-                                            ].map((group) => (
-                                                <div key={group[0].label} className="mr-1 flex items-center gap-0.5 border-r border-input pr-1">
-                                                    {group.map(({ label, icon: Icon, action }) => (
-                                                        <Button key={label} type="button" variant="ghost" size="icon" className="size-8" aria-label={label} title={label} onClick={action}>
-                                                            <Icon className="size-4" aria-hidden="true" />
-                                                        </Button>
-                                                    ))}
-                                                </div>
-                                            ))}
-                                            <Popover open={bodyImageUrlOpen} onOpenChange={(open) => {
-                                                setBodyImageError('');
-                                                setBodyImageUrlOpen(open);
-                                            }}>
-                                                <PopoverTrigger asChild>
-                                                    <Button type="button" variant="ghost" size="icon" className="size-8" aria-label="Insert image URL" title="Insert image URL">
-                                                        <ImageIcon className="size-4" aria-hidden="true" />
-                                                    </Button>
-                                                </PopoverTrigger>
-                                                <PopoverContent align="start" className="space-y-3">
-                                                    <label className="block text-sm">
-                                                        Image URL
-                                                        <Input type="url" value={bodyImageUrl} onChange={(event) => setBodyImageUrl(event.target.value)} placeholder="https://…" />
-                                                    </label>
-                                                    <label className="block text-sm">
-                                                        Alt text
-                                                        <Input value={bodyImageAlt} onChange={(event) => setBodyImageAlt(event.target.value)} />
-                                                    </label>
-                                                    {bodyImageError && <p role="alert" className="text-xs text-destructive">{bodyImageError}</p>}
-                                                    <Button type="button" size="sm" onClick={() => {
-                                                        if (!insertBodyImage(bodyImageUrl, bodyImageAlt)) return;
-                                                        setBodyImageUrl('');
-                                                        setBodyImageAlt('');
-                                                        setBodyImageUrlOpen(false);
-                                                    }}>Insert image</Button>
-                                                </PopoverContent>
-                                            </Popover>
-                                        </fieldset>
-                                        <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5" disabled={bodyImageUploading} onClick={() => {
-                                            setBodyPreview(null);
-                                            setShowBodyPreview(!showBodyPreview);
-                                        }}>
-                                            {showBodyPreview ? <Pencil className="size-3.5" /> : <Eye className="size-3.5" />}
-                                            {showBodyPreview ? 'Edit' : 'Preview'}
-                                        </Button>
-                                    </div>
-                                    {showBodyPreview ? (
-                                        <div className="min-h-96 px-5 py-4" aria-label="Article preview">
-                                            {bodyPreview && 'html' in bodyPreview ? (
-                                                <div className="article-content wrap-break-word" dangerouslySetInnerHTML={{ __html: bodyPreview.html }} />
-                                            ) : (
-                                                <p role="status" className="text-sm text-muted-foreground">
-                                                    {bodyPreview?.error ?? (data.content.trim() ? 'Loading preview…' : 'Write something to preview it.')}
-                                                </p>
-                                            )}
-                                        </div>
-                                    ) : (
-                                        <Textarea
-                                            ref={bodyRef}
-                                            aria-label="Article body"
-                                            aria-describedby="article-body-help"
-                                            value={data.content}
-                                            readOnly={bodyImageUploading}
-                                            onChange={(event) => setData('content', event.target.value)}
-                                            placeholder="Write your story…"
-                                            className="block min-h-96 resize-y rounded-none border-0 px-5 py-4 leading-relaxed shadow-none md:text-base focus-visible:ring-inset"
-                                        />
-                                    )}
-                                    <div className="flex flex-wrap justify-between gap-2 border-t border-input bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
-                                        <p id="article-body-help">Markdown</p>
-                                        <p className="tabular-nums">{bodyWordCount.toLocaleString()} words · {bodyCharacterCount.toLocaleString()} characters</p>
-                                    </div>
-                                </div>
-                                <input ref={bodyImageInput} type="file" accept="image/*" hidden onChange={(event) => {
-                                    const file = event.target.files?.[0];
-                                    event.target.value = '';
-                                    if (file) void uploadBodyImage(file);
-                                }} />
-                                {bodyImageUploading && <p role="status" className="mt-1 text-xs text-muted-foreground">Uploading image…</p>}
-                                {bodyImageError && !bodyImageUrlOpen && <p role="alert" className="mt-1 text-xs text-destructive">{bodyImageError}</p>}
-                                {errors.content && <p className="text-destructive mt-1 text-xs">{errors.content}</p>}
-                            </CardContent>
-                        </Card>
+                        <ArticleBodyEditor
+                            value={data.content}
+                            onChange={(content) => setData('content', content)}
+                            error={errors.content}
+                            onUploadingChange={setBodyImageUploading}
+                        />
 
                         {/* SEO — collapsible */}
                         <Card>
@@ -831,11 +584,6 @@ export default function CreateArticle({ categories, tags, languages = { en: 'Eng
                     </div>
                 </div>
             </form>
-            <MediaPickerModal
-                open={bodyMediaOpen}
-                onClose={() => setBodyMediaOpen(false)}
-                onSelect={insertBodyImage}
-            />
         </AppLayout>
     );
 }

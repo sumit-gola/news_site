@@ -531,7 +531,7 @@ function ArticleRow({
                     <div className="min-w-0 flex-1">
                         {/* Title */}
                         <Link
-                            href={`/articles/${article.id}/edit`}
+                            href={`/articles/${article.id}${article.permissions?.update ? '/edit' : ''}`}
                             className="line-clamp-2 text-sm font-semibold leading-snug hover:text-primary hover:underline"
                         >
                             {article.title}
@@ -671,13 +671,13 @@ function ArticleRow({
                     )}
 
                     {/* Edit */}
-                    <Link
+                    {article.permissions?.update && <Link
                         href={`/articles/${article.id}/edit`}
                         className="flex size-7 items-center justify-center rounded-md border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-foreground"
                         title="Edit article"
                     >
                         <Edit2 className="size-3.5" />
-                    </Link>
+                    </Link>}
 
                     {/* More dropdown */}
                     <DropdownMenu>
@@ -692,11 +692,11 @@ function ArticleRow({
                                     <Eye className="size-3.5" /> View on Site
                                 </Link>
                             </DropdownMenuItem>
-                            <DropdownMenuItem asChild>
+                            {article.permissions?.update && <DropdownMenuItem asChild>
                                 <Link href={`/articles/${article.id}/edit`} className="flex items-center gap-2 text-xs">
                                     <Edit2 className="size-3.5" /> Edit Article
                                 </Link>
-                            </DropdownMenuItem>
+                            </DropdownMenuItem>}
 
                             {article.permissions?.publish && article.status !== 'published' && (
                                 <>

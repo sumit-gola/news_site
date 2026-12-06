@@ -25,7 +25,7 @@ import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
-import { RichTextEditor } from '@/components/rich-text-editor';
+import ArticleBodyEditor from '@/components/article-body-editor';
 import AppLayout from '@/layouts/app-layout';
 import type { Article, BreadcrumbItem, Category, Tag as TagType } from '@/types';
 
@@ -39,7 +39,6 @@ type Props = {
 type ArticleFormData = {
     title: string;
     slug: string;
-    excerpt: string;
     content: string;
     language: string;
     thumbnail: File | null;
@@ -110,10 +109,9 @@ const STATUS_STYLE: Record<string, string> = {
 };
 
 export default function EditArticle({ article, categories, tags, languages = { en: 'English', hi: 'हिंदी' } }: Props) {
-    const { data, setData, put, processing, errors } = useForm<ArticleFormData>({
+    const { data, setData, transform, post, processing, errors } = useForm<ArticleFormData>({
         title:                    article.title,
         slug:                     article.slug,
-        excerpt:                  article.excerpt ?? '',
         content:                  article.content,
         language:                 article.language ?? 'en',
         thumbnail:                null,
@@ -129,6 +127,7 @@ export default function EditArticle({ article, categories, tags, languages = { e
         canonical_url:            article.meta?.canonical_url ?? '',
     });
 
+    const [bodyImageUploading, setBodyImageUploading] = React.useState(false);
     const [tagInput, setTagInput]           = React.useState('');
     const [dirtySlug, setDirtySlug]         = React.useState(false);
     const [isCategoryOpen, setCategoryOpen] = React.useState(false);
@@ -203,9 +202,14 @@ export default function EditArticle({ article, categories, tags, languages = { e
         setTagInput('');
     };
 
-    const submit = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); put(`/articles/${article.id}`); };
+    const submit = (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (processing || bodyImageUploading) return;
 
-    const excerptLen = data.excerpt.length;
+        transform((form) => ({ ...form, _method: 'PUT' }));
+        post(`/articles/${article.id}`, { forceFormData: true });
+    };
+
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Dashboard', href: '/reporter/dashboard' },
@@ -219,7 +223,7 @@ export default function EditArticle({ article, categories, tags, languages = { e
     }: {
         label: string;
         preview?: string;
-        inputRef: React.RefObject<HTMLInputElement>;
+        inputRef: React.RefObject<HTMLInputElement | null>;
         onFile: (f: File | null) => void;
         onClear: () => void;
         urlValue?: string;
@@ -278,7 +282,7 @@ export default function EditArticle({ article, categories, tags, languages = { e
                         <Button variant="ghost" size="sm" className="h-7 text-xs" asChild>
                             <Link href="/articles">Cancel</Link>
                         </Button>
-                        <Button size="sm" type="submit" disabled={processing} className="h-7 gap-1.5 text-xs">
+                        <Button size="sm" type="submit" disabled={processing || bodyImageUploading} className="h-7 gap-1.5 text-xs">
                             <Send className="size-3" />
                             Save Changes
                         </Button>
@@ -322,38 +326,14 @@ export default function EditArticle({ article, categories, tags, languages = { e
                             </div>
                         </div>
 
-                        {/* Excerpt */}
-                        <Card>
-                            <CardContent className="pb-3 pt-3">
-                                <Textarea
-                                    value={data.excerpt}
-                                    onChange={(e) => setData('excerpt', e.target.value)}
-                                    placeholder="Brief summary shown in article cards and search results…"
-                                    className="h-16 resize-none text-sm"
-                                    maxLength={300}
-                                />
-                                <div className="mt-1 flex items-center justify-between">
-                                    {errors.excerpt
-                                        ? <p className="text-destructive text-[11px]">{errors.excerpt}</p>
-                                        : <span className="text-[10px] text-muted-foreground">Excerpt / Summary</span>}
-                                    <span className={`text-[11px] tabular-nums ${excerptLen > 280 ? 'text-orange-500' : 'text-muted-foreground'}`}>
-                                        {excerptLen}/300
-                                    </span>
-                                </div>
-                            </CardContent>
-                        </Card>
-
-                        {/* Content */}
-                        <Card>
-                            <CardContent className="pb-3 pt-3">
-                                <RichTextEditor
-                                    value={data.content}
-                                    onChange={(v) => setData('content', v)}
-                                    placeholder="Write your story…"
-                                />
-                                {errors.content && <p className="text-destructive mt-1 text-xs">{errors.content}</p>}
-                            </CardContent>
-                        </Card>
+                        <ArticleBodyEditor
+                            value={data.content}
+                            onChange={(content) => setData('content', content)}
+                            error={errors.content}
+                            onUploadingChange={setBodyImageUploading}
+                            format="html"
+                            previewUrl={`/articles/${article.id}/preview`}
+                        />
 
                         {/* SEO — collapsible */}
                         <Card>
@@ -459,7 +439,7 @@ export default function EditArticle({ article, categories, tags, languages = { e
                                     </p>
                                 )}
 
-                                <Button type="submit" disabled={processing} className="w-full h-8 gap-1.5 text-xs">
+                                <Button type="submit" disabled={processing || bodyImageUploading} className="w-full h-8 gap-1.5 text-xs">
                                     <Send className="size-3" />
                                     Save Changes
                                 </Button>
