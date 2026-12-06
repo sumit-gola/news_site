@@ -1,7 +1,8 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Clock, Eye, ChevronLeft, ChevronRight, TrendingUp, Flame, Tag as TagIcon, ArrowRight, BookOpen, ChevronRight as Chevron, LayoutGrid, Rows3 } from 'lucide-react';
+import { Clock, Eye, TrendingUp, Flame, Tag as TagIcon, ArrowRight, BookOpen, ChevronRight as Chevron, LayoutGrid, Rows3 } from 'lucide-react';
 import { useState } from 'react';
 import React from 'react';
+import PublicPagination from '@/components/public/PublicPagination';
 import PublicLayout from '@/layouts/public-layout';
 import type { Article, Category, Paginated, Tag } from '@/types';
 
@@ -188,31 +189,6 @@ function TrendingSidebar({ articles, accent }: { articles: Article[]; accent: st
     );
 }
 
-/* ─── Pagination ─────────────────────────────────────── */
-function Pagination({ data }: { data: Paginated<Article> }) {
-    if (data.last_page <= 1) return null;
-    return (
-        <div className="mt-6 flex items-center justify-center gap-1.5">
-            {data.links.map((link, i) => {
-                const isFirst = i === 0, isLast = i === data.links.length - 1;
-                if (!link.url) return (
-                    <span key={i} className="flex size-8 items-center justify-center rounded-lg text-sm text-gray-400">
-                        {isFirst ? <ChevronLeft className="size-4" /> : isLast ? <ChevronRight className="size-4" /> : '…'}
-                    </span>
-                );
-                return (
-                    <Link key={i} href={link.url}
-                        className={`flex size-8 items-center justify-center rounded-lg text-sm font-medium transition ${
-                            link.active ? 'bg-red-600 text-white shadow-sm'
-                                : 'border border-gray-200 text-gray-600 hover:border-red-400 hover:text-red-600 dark:border-gray-700 dark:text-gray-400'
-                        }`}
-                        dangerouslySetInnerHTML={{ __html: link.label }} />
-                );
-            })}
-        </div>
-    );
-}
-
 /* ─── Main page ──────────────────────────────────────── */
 export default function CategoryPage({ category, articles, tags = [], filters = {}, trending = [], otherCategories = [] }: Props) {
     const accent = category.color ?? '#ef4444';
@@ -387,7 +363,7 @@ export default function CategoryPage({ category, articles, tags = [], filters = 
                             </div>
                         )}
 
-                        <Pagination data={articles} />
+                        <PublicPagination data={articles} />
                     </div>
 
                     {/* ══ SIDEBAR ══════════════════════════════════════ */}

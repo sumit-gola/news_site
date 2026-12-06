@@ -38,6 +38,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { toast, ToastProvider } from '@/components/ui/toast';
+import { usePageSelection } from '@/hooks/use-page-selection';
 import AppLayout from '@/layouts/app-layout';
 import type { Advertisement, AdPlacement, AdDevice, AdStatus, BreadcrumbItem, Paginated } from '@/types';
 
@@ -482,18 +483,13 @@ export default function AdvertisementsIndex({ advertisements, stats, filters }: 
     const [deleteAd,  setDeleteAd]  = React.useState<Advertisement | null>(null);
 
     // Bulk selection
-    const [selected, setSelected] = React.useState<number[]>([]);
-    const allSelected = advertisements.data.length > 0 && selected.length === advertisements.data.length;
-
-    const toggleSelectAll = () => setSelected(allSelected ? [] : advertisements.data.map((a) => a.id));
-    const toggleSelect    = (id: number) =>
-        setSelected((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
+    const { selected, allSelected, toggleSelectAll, toggleSelect, clearSelection } = usePageSelection(advertisements.data);
 
     const bulkDelete = () => {
         if (!selected.length) return;
         router.delete('/admin/advertisements/bulk', {
             data: { ids: selected },
-            onSuccess: () => { toast.success(`${selected.length} advertisements deleted.`); setSelected([]); },
+            onSuccess: () => { toast.success(`${selected.length} advertisements deleted.`); clearSelection(); },
         });
     };
 

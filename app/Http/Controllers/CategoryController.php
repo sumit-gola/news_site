@@ -80,21 +80,7 @@ class CategoryController extends Controller
     {
         $this->authorize('create', Category::class);
 
-        $validated = $request->validate([
-            'name'              => ['required', 'string', 'max:100'],
-            'slug'              => ['nullable', 'string', 'max:100', 'unique:categories'],
-            'description'       => ['nullable', 'string', 'max:1000'],
-            'parent_id'         => ['nullable', 'integer', 'exists:categories,id'],
-            'featured_image'    => ['nullable', 'string'],
-            'color'             => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
-            'icon'              => ['nullable', 'string', 'max:50'],
-            'meta_title'        => ['nullable', 'string', 'max:60'],
-            'meta_description'  => ['nullable', 'string', 'max:160'],
-            'meta_keywords'     => ['nullable', 'string'],
-            'og_image'          => ['nullable', 'string'],
-            'order'             => ['nullable', 'integer', 'min:0'],
-            'is_active'         => ['boolean'],
-        ]);
+        $validated = $request->validate($this->categoryRules());
 
         // Validate parent exists (no depth limit — supports sub-sub-categories)
         if (!empty($validated['parent_id'])) {
@@ -167,21 +153,7 @@ class CategoryController extends Controller
     {
         $this->authorize('update', $category);
 
-        $validated = $request->validate([
-            'name'              => ['required', 'string', 'max:100'],
-            'slug'              => ['nullable', 'string', 'max:100', 'unique:categories,slug,' . $category->id],
-            'description'       => ['nullable', 'string', 'max:1000'],
-            'parent_id'         => ['nullable', 'integer', 'exists:categories,id'],
-            'featured_image'    => ['nullable', 'string'],
-            'color'             => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
-            'icon'              => ['nullable', 'string', 'max:50'],
-            'meta_title'        => ['nullable', 'string', 'max:60'],
-            'meta_description'  => ['nullable', 'string', 'max:160'],
-            'meta_keywords'     => ['nullable', 'string'],
-            'og_image'          => ['nullable', 'string'],
-            'order'             => ['nullable', 'integer', 'min:0'],
-            'is_active'         => ['boolean'],
-        ]);
+        $validated = $request->validate($this->categoryRules($category));
 
         // Prevent circular parent-child relationships
         if (!empty($validated['parent_id'])) {
@@ -296,5 +268,28 @@ class CategoryController extends Controller
                 ->paginate(15),
             'breadcrumbs' => $category->breadcrumbs(),
         ]);
+    }
+
+    private function categoryRules(?Category $category = null): array
+    {
+        $slugRule = $category === null
+            ? 'unique:categories'
+            : 'unique:categories,slug,' . $category->id;
+
+        return [
+            'name'              => ['required', 'string', 'max:100'],
+            'slug'              => ['nullable', 'string', 'max:100', $slugRule],
+            'description'       => ['nullable', 'string', 'max:1000'],
+            'parent_id'         => ['nullable', 'integer', 'exists:categories,id'],
+            'featured_image'    => ['nullable', 'string'],
+            'color'             => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'icon'              => ['nullable', 'string', 'max:50'],
+            'meta_title'        => ['nullable', 'string', 'max:60'],
+            'meta_description'  => ['nullable', 'string', 'max:160'],
+            'meta_keywords'     => ['nullable', 'string'],
+            'og_image'          => ['nullable', 'string'],
+            'order'             => ['nullable', 'integer', 'min:0'],
+            'is_active'         => ['boolean'],
+        ];
     }
 }

@@ -6,7 +6,6 @@ import {
     ChevronDown,
     ChevronRight,
     Clock,
-    Globe,
     Hash,
     Image as ImageIcon,
     Layers,
@@ -15,17 +14,16 @@ import {
     Send,
     Tag,
     Upload,
-    X,
-} from 'lucide-react';
+    X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Separator } from '@/components/ui/separator';
-import { Textarea } from '@/components/ui/textarea';
 import ArticleBodyEditor from '@/components/article-body-editor';
+import ArticleSeoFields from '@/features/articles/ArticleSeoFields';
+import { articleSlug, type ArticleFormData } from '@/features/articles/article-form';
 import AppLayout from '@/layouts/app-layout';
 import type { Article, BreadcrumbItem, Category, Tag as TagType } from '@/types';
 
@@ -34,63 +32,6 @@ type Props = {
     categories: Category[];
     tags: TagType[];
     languages: Record<string, string>;
-};
-
-type ArticleFormData = {
-    title: string;
-    slug: string;
-    content: string;
-    language: string;
-    thumbnail: File | null;
-    featured_image: File | string;
-    use_thumbnail_as_featured: boolean;
-    published_at: string;
-    category_ids: string[];
-    tag_names: string[];
-    meta_title: string;
-    meta_description: string;
-    meta_keywords: string;
-    og_image: string;
-    canonical_url: string;
-};
-
-// ─── Hinglish slug transliteration ───────────────────────────────────────────
-const DEVANAGARI_MAP: Record<string, string> = {
-    'अ': 'a', 'आ': 'aa', 'इ': 'i', 'ई': 'ee', 'उ': 'u', 'ऊ': 'oo',
-    'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au', 'ऋ': 'ri', 'ॠ': 'ri',
-    'ा': 'a', 'ि': 'i', 'ी': 'ee', 'ु': 'u', 'ू': 'oo',
-    'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', 'ृ': 'ri',
-    'ं': 'n', 'ः': 'h', '्': '', 'ँ': 'n', 'ॅ': 'e',
-    'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'ङ': 'n',
-    'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'jh', 'ञ': 'n',
-    'ट': 't', 'ठ': 'th', 'ड': 'd', 'ढ': 'dh', 'ण': 'n',
-    'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n',
-    'प': 'p', 'फ': 'f', 'ब': 'b', 'भ': 'bh', 'म': 'm',
-    'य': 'y', 'र': 'r', 'ल': 'l', 'व': 'v', 'श': 'sh',
-    'ष': 'sh', 'स': 's', 'ह': 'h', 'ळ': 'l',
-    'क्ष': 'ksh', 'त्र': 'tr', 'ज्ञ': 'gya',
-    '०': '0', '१': '1', '२': '2', '३': '3', '४': '4',
-    '५': '5', '६': '6', '७': '7', '८': '8', '९': '9',
-};
-
-const isDevanagari = (t: string) => /[\u0900-\u097F]/.test(t);
-
-const transliterate = (text: string): string => {
-    let result = '';
-    let i = 0;
-    while (i < text.length) {
-        if (i + 2 < text.length && DEVANAGARI_MAP[text.slice(i, i + 3)] !== undefined) {
-            result += DEVANAGARI_MAP[text.slice(i, i + 3)]; i += 3;
-        } else if (DEVANAGARI_MAP[text[i]] !== undefined) {
-            result += DEVANAGARI_MAP[text[i]]; i++;
-        } else { result += text[i]; i++; }
-    }
-    return result;
-};
-
-const slugify = (v: string) => {
-    const p = isDevanagari(v) ? transliterate(v) : v;
-    return p.toLowerCase().trim().replace(/[^a-z0-9\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-');
 };
 
 const toInputDateTime = (value: string | null): string => {
@@ -131,7 +72,6 @@ export default function EditArticle({ article, categories, tags, languages = { e
     const [tagInput, setTagInput]           = React.useState('');
     const [dirtySlug, setDirtySlug]         = React.useState(false);
     const [isCategoryOpen, setCategoryOpen] = React.useState(false);
-    const [seoOpen, setSeoOpen]             = React.useState(false);
 
     // Image previews — initialise from existing article images
     const [thumbnailPreview, setThumbnailPreview] = React.useState<string | undefined>(
@@ -144,7 +84,7 @@ export default function EditArticle({ article, categories, tags, languages = { e
     const featuredInputRef  = React.useRef<HTMLInputElement>(null);
 
     React.useEffect(() => {
-        if (!dirtySlug) setData('slug', slugify(data.title));
+        if (!dirtySlug) setData('slug', articleSlug(data.title, 'edit'));
     }, [data.title]);
 
     // ── image handlers ──────────────────────────────────────────────────────
@@ -317,7 +257,7 @@ export default function EditArticle({ article, categories, tags, languages = { e
                                 />
                                 {dirtySlug && (
                                     <button type="button" title="Reset"
-                                        onClick={() => { setDirtySlug(false); setData('slug', slugify(data.title)); }}
+                                        onClick={() => { setDirtySlug(false); setData('slug', articleSlug(data.title, 'edit')); }}
                                         className="text-muted-foreground hover:text-foreground">
                                         <RefreshCw className="size-2.5" />
                                     </button>
@@ -335,60 +275,7 @@ export default function EditArticle({ article, categories, tags, languages = { e
                             previewUrl={`/articles/${article.id}/preview`}
                         />
 
-                        {/* SEO — collapsible */}
-                        <Card>
-                            <button type="button" onClick={() => setSeoOpen((v) => !v)}
-                                className="flex w-full items-center justify-between px-4 py-3 text-left">
-                                <div className="flex items-center gap-2">
-                                    <Globe className="text-muted-foreground size-3.5" />
-                                    <span className="text-sm font-medium">SEO &amp; Open Graph</span>
-                                    {(data.meta_title || data.meta_description) && (
-                                        <Badge variant="outline" className="text-[10px]">Filled</Badge>
-                                    )}
-                                </div>
-                                <ChevronDown className={`text-muted-foreground size-3.5 transition-transform ${seoOpen ? 'rotate-180' : ''}`} />
-                            </button>
-                            {seoOpen && (
-                                <>
-                                    <Separator />
-                                    <CardContent className="grid gap-2.5 pb-4 pt-3">
-                                        <div className="grid grid-cols-2 gap-2">
-                                            <div className="space-y-1">
-                                                <p className="text-[10px] font-medium text-muted-foreground">
-                                                    Meta Title <span className="font-normal">({data.meta_title.length}/60)</span>
-                                                </p>
-                                                <Input value={data.meta_title} onChange={(e) => setData('meta_title', e.target.value)}
-                                                    placeholder="Defaults to title" className="h-7 text-xs" />
-                                            </div>
-                                            <div className="space-y-1">
-                                                <p className="text-[10px] font-medium text-muted-foreground">Meta Keywords</p>
-                                                <Input value={data.meta_keywords} onChange={(e) => setData('meta_keywords', e.target.value)}
-                                                    placeholder="keyword1, keyword2" className="h-7 text-xs" />
-                                            </div>
-                                        </div>
-                                        <div className="space-y-1">
-                                            <p className="text-[10px] font-medium text-muted-foreground">
-                                                Meta Description <span className="font-normal">({data.meta_description.length}/160)</span>
-                                            </p>
-                                            <Textarea value={data.meta_description} onChange={(e) => setData('meta_description', e.target.value)}
-                                                placeholder="Shown in Google search results…" className="h-14 resize-none text-xs" maxLength={160} />
-                                        </div>
-                                        <div className="grid grid-cols-2 gap-2">
-                                            <div className="space-y-1">
-                                                <p className="text-[10px] font-medium text-muted-foreground">OG Image URL</p>
-                                                <Input value={data.og_image} onChange={(e) => setData('og_image', e.target.value)}
-                                                    placeholder="https://…" className="h-7 text-xs" />
-                                            </div>
-                                            <div className="space-y-1">
-                                                <p className="text-[10px] font-medium text-muted-foreground">Canonical URL</p>
-                                                <Input value={data.canonical_url} onChange={(e) => setData('canonical_url', e.target.value)}
-                                                    placeholder="https://…" className="h-7 text-xs" />
-                                            </div>
-                                        </div>
-                                    </CardContent>
-                                </>
-                            )}
-                        </Card>
+                        <ArticleSeoFields data={data} onChange={setData} />
                     </div>
 
                     {/* ════ RIGHT: Single panel ════ */}

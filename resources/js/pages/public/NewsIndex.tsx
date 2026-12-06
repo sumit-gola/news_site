@@ -1,7 +1,8 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Search, Filter, X, Clock, Eye, TrendingUp, Flame, ChevronLeft, ChevronRight, SlidersHorizontal } from 'lucide-react';
+import { Search, Filter, X, Clock, Eye, TrendingUp, Flame, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import React from 'react';
+import PublicPagination from '@/components/public/PublicPagination';
 import PublicLayout from '@/layouts/public-layout';
 import type { Article, Category, Paginated, Tag } from '@/types';
 
@@ -134,31 +135,6 @@ function TrendingSidebar({ categories }: { categories: Category[] }) {
                     </Link>
                 ))}
             </div>
-        </div>
-    );
-}
-
-/* ─── Pagination ─────────────────────────────────────── */
-function Pagination({ data }: { data: Paginated<Article> }) {
-    if (data.last_page <= 1) return null;
-    return (
-        <div className="mt-6 flex items-center justify-center gap-1.5">
-            {data.links.map((link, i) => {
-                const isFirst = i === 0, isLast = i === data.links.length - 1;
-                if (!link.url) return (
-                    <span key={i} className="flex size-8 items-center justify-center rounded-lg text-sm text-gray-400">
-                        {isFirst ? <ChevronLeft className="size-4" /> : isLast ? <ChevronRight className="size-4" /> : '…'}
-                    </span>
-                );
-                return (
-                    <Link key={i} href={link.url}
-                        className={`flex size-8 items-center justify-center rounded-lg text-sm font-medium transition ${
-                            link.active ? 'bg-red-600 text-white shadow-sm'
-                                : 'border border-gray-200 text-gray-600 hover:border-red-400 hover:text-red-600 dark:border-gray-700 dark:text-gray-400'
-                        }`}
-                        dangerouslySetInnerHTML={{ __html: link.label }} />
-                );
-            })}
         </div>
     );
 }
@@ -374,7 +350,7 @@ export default function NewsIndex({ articles, filters = {} as Filters, categorie
                             </div>
                         )}
 
-                        <Pagination data={articles} />
+                        <PublicPagination data={articles} />
                     </div>
 
                     {/* ══ SIDEBAR ══════════════════════════════════════ */}

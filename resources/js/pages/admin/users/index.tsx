@@ -34,6 +34,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { toast, ToastProvider } from '@/components/ui/toast';
+import { usePageSelection } from '@/hooks/use-page-selection';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem, Paginated, Role, User } from '@/types';
 
@@ -291,16 +292,7 @@ export default function UsersIndex({ users, roles, filters }: PageProps) {
     const [deleteUser, setDeleteUser] = React.useState<User | null>(null);
 
     // Bulk selection
-    const [selected, setSelected] = React.useState<number[]>([]);
-    const allSelected = users.data.length > 0 && selected.length === users.data.length;
-
-    const toggleSelectAll = () => {
-        setSelected(allSelected ? [] : users.data.map((u) => u.id));
-    };
-
-    const toggleSelect = (id: number) => {
-        setSelected((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
-    };
+    const { selected, allSelected, toggleSelectAll, toggleSelect, clearSelection } = usePageSelection(users.data);
 
     const bulkDelete = () => {
         if (!selected.length) return;
@@ -308,7 +300,7 @@ export default function UsersIndex({ users, roles, filters }: PageProps) {
             data: { ids: selected },
             onSuccess: () => {
                 toast.success(`${selected.length} users deleted.`);
-                setSelected([]);
+                clearSelection();
             },
         });
     };

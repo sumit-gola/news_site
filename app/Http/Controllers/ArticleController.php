@@ -10,6 +10,7 @@ use App\Models\Comment;
 use App\Models\Tag;
 use App\Models\User;
 use App\Services\HtmlSanitizer;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -41,29 +42,9 @@ class ArticleController extends Controller
         }
         // Admins see all articles (no filter)
 
-        $query
-            ->when($request->search, function ($builder) use ($request) {
-                $search = trim((string) $request->search);
+        $this->applyListingFilters($query, $request);
 
-                $builder->where(function ($searchQuery) use ($search) {
-                    $searchQuery
-                        ->where('title', 'like', "%{$search}%")
-                        ->orWhere('excerpt', 'like', "%{$search}%");
-                });
-            })
-            ->when($request->author_id, fn ($builder) => $builder->where('user_id', $request->author_id))
-            ->when($request->category_id, fn ($builder) => $builder->whereHas('categories', fn ($categoryQuery) => $categoryQuery->where('categories.id', $request->category_id)))
-            ->when($request->tag_id, fn ($builder) => $builder->whereHas('tags', fn ($tagQuery) => $tagQuery->where('tags.id', $request->tag_id)));
-
-        $summaryBaseQuery = clone $query;
-
-        $summary = [
-            'total'     => (clone $summaryBaseQuery)->count(),
-            'draft'     => (clone $summaryBaseQuery)->where('status', 'draft')->count(),
-            'pending'   => (clone $summaryBaseQuery)->where('status', 'pending')->count(),
-            'published' => (clone $summaryBaseQuery)->where('status', 'published')->count(),
-            'rejected'  => (clone $summaryBaseQuery)->where('status', 'rejected')->count(),
-        ];
+        $summary = $this->listingSummary($query);
 
         $articles = $query
             ->with(['author', 'meta', 'categories', 'tags'])
@@ -96,29 +77,11 @@ class ArticleController extends Controller
 
         abort_unless($user->isAdmin(), 403);
 
-        $query = Article::query()
-            ->when($request->search, function ($builder) use ($request) {
-                $search = trim((string) $request->search);
-
-                $builder->where(function ($searchQuery) use ($search) {
-                    $searchQuery
-                        ->where('title', 'like', "%{$search}%")
-                        ->orWhere('excerpt', 'like', "%{$search}%");
-                });
-            })
-            ->when($request->author_id, fn ($builder) => $builder->where('user_id', $request->author_id))
-            ->when($request->category_id, fn ($builder) => $builder->whereHas('categories', fn ($categoryQuery) => $categoryQuery->where('categories.id', $request->category_id)))
-            ->when($request->tag_id, fn ($builder) => $builder->whereHas('tags', fn ($tagQuery) => $tagQuery->where('tags.id', $request->tag_id)))
+        $query = $this->applyListingFilters(Article::query(), $request)
             ->when($request->from_date, fn ($builder) => $builder->whereDate('updated_at', '>=', $request->from_date))
             ->when($request->to_date, fn ($builder) => $builder->whereDate('updated_at', '<=', $request->to_date));
 
-        $summary = [
-            'total'     => (clone $query)->count(),
-            'draft'     => (clone $query)->where('status', 'draft')->count(),
-            'pending'   => (clone $query)->where('status', 'pending')->count(),
-            'published' => (clone $query)->where('status', 'published')->count(),
-            'rejected'  => (clone $query)->where('status', 'rejected')->count(),
-        ];
+        $summary = $this->listingSummary($query);
 
         $perPage = in_array((int) $request->per_page, [10, 20, 50, 100]) ? (int) $request->per_page : 20;
 
@@ -198,26 +161,7 @@ class ArticleController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        $validated = $request->validate([
-            'title'                      => ['required', 'string', 'max:255'],
-            'slug'                       => ['nullable', 'string', 'max:255', Rule::unique('articles', 'slug')],
-            'excerpt'                    => ['sometimes', 'required', 'string', 'max:500'],
-            'content'                    => ['required', 'string'],
-            'content_format'             => ['sometimes', 'in:markdown'],
-            'thumbnail'                  => ['nullable'],
-            'featured_image'             => ['nullable'],
-            'use_thumbnail_as_featured'  => ['nullable', 'boolean'],
-            'meta_title'                 => ['nullable', 'string', 'max:60'],
-            'meta_description'           => ['nullable', 'string', 'max:160'],
-            'meta_keywords'              => ['nullable', 'string'],
-            'og_image'                   => ['nullable', 'string'],
-            'canonical_url'              => ['nullable', 'url'],
-            'published_at'               => ['nullable', 'date'],
-            'category_ids'               => ['nullable', 'array'],
-            'category_ids.*'             => ['integer', 'exists:categories,id'],
-            'tag_names'                  => ['nullable', 'array'],
-            'tag_names.*'                => ['string', 'max:50'],
-        ]);
+        $validated = $request->validate($this->articleRules());
 
         if (($validated['content_format'] ?? null) === 'markdown') {
             $validated['content'] = $this->renderMarkdown($validated['content']);
@@ -320,25 +264,7 @@ class ArticleController extends Controller
     {
         $this->authorize('update', $article);
 
-        $validated = $request->validate([
-            'title'                      => ['required', 'string', 'max:255'],
-            'slug'                       => ['nullable', 'string', 'max:255', Rule::unique('articles', 'slug')->ignore($article->id)],
-            'excerpt'                    => ['sometimes', 'required', 'string', 'max:500'],
-            'content'                    => ['required', 'string'],
-            'thumbnail'                  => ['nullable'],
-            'featured_image'             => ['nullable'],
-            'use_thumbnail_as_featured'  => ['nullable', 'boolean'],
-            'meta_title'                 => ['nullable', 'string', 'max:60'],
-            'meta_description'           => ['nullable', 'string', 'max:160'],
-            'meta_keywords'              => ['nullable', 'string'],
-            'og_image'                   => ['nullable', 'string'],
-            'canonical_url'              => ['nullable', 'url'],
-            'published_at'               => ['nullable', 'date'],
-            'category_ids'               => ['nullable', 'array'],
-            'category_ids.*'             => ['integer', 'exists:categories,id'],
-            'tag_names'                  => ['nullable', 'array'],
-            'tag_names.*'                => ['string', 'max:50'],
-        ]);
+        $validated = $request->validate($this->articleRules($article));
 
         // Store uploaded images (preserve existing if no new file uploaded)
         $thumbnailPath = $this->storeImage($request->file('thumbnail'), $validated['thumbnail'] ?? $article->thumbnail);
@@ -555,9 +481,63 @@ class ArticleController extends Controller
         return back()->with('success', $messages[$action] ?? 'Bulk action completed.');
     }
 
-    /**
-     * Build the persisted article payload from validated form input.
-     */
+    private function articleRules(?Article $article = null): array
+    {
+        $slugRule = Rule::unique('articles', 'slug');
+        if ($article !== null) {
+            $slugRule->ignore($article->id);
+        }
+
+        return [
+            'title'                      => ['required', 'string', 'max:255'],
+            'slug'                       => ['nullable', 'string', 'max:255', $slugRule],
+            'excerpt'                    => ['sometimes', 'required', 'string', 'max:500'],
+            'content'                    => ['required', 'string'],
+            ...($article === null ? ['content_format' => ['sometimes', 'in:markdown']] : []),
+            'thumbnail'                  => ['nullable'],
+            'featured_image'             => ['nullable'],
+            'use_thumbnail_as_featured'  => ['nullable', 'boolean'],
+            'meta_title'                 => ['nullable', 'string', 'max:60'],
+            'meta_description'           => ['nullable', 'string', 'max:160'],
+            'meta_keywords'              => ['nullable', 'string'],
+            'og_image'                   => ['nullable', 'string'],
+            'canonical_url'              => ['nullable', 'url'],
+            'published_at'               => ['nullable', 'date'],
+            'category_ids'               => ['nullable', 'array'],
+            'category_ids.*'             => ['integer', 'exists:categories,id'],
+            'tag_names'                  => ['nullable', 'array'],
+            'tag_names.*'                => ['string', 'max:50'],
+        ];
+    }
+
+    private function applyListingFilters(Builder $query, Request $request): Builder
+    {
+        return $query
+            ->when($request->search, function ($builder) use ($request) {
+                $search = trim((string) $request->search);
+
+                $builder->where(function ($searchQuery) use ($search) {
+                    $searchQuery
+                        ->where('title', 'like', "%{$search}%")
+                        ->orWhere('excerpt', 'like', "%{$search}%");
+                });
+            })
+            ->when($request->author_id, fn ($builder) => $builder->where('user_id', $request->author_id))
+            ->when($request->category_id, fn ($builder) => $builder->whereHas('categories', fn ($categoryQuery) => $categoryQuery->where('categories.id', $request->category_id)))
+            ->when($request->tag_id, fn ($builder) => $builder->whereHas('tags', fn ($tagQuery) => $tagQuery->where('tags.id', $request->tag_id)));
+    }
+
+    private function listingSummary(Builder $query): array
+    {
+        return [
+            'total'     => (clone $query)->count(),
+            'draft'     => (clone $query)->where('status', 'draft')->count(),
+            'pending'   => (clone $query)->where('status', 'pending')->count(),
+            'published' => (clone $query)->where('status', 'published')->count(),
+            'rejected'  => (clone $query)->where('status', 'rejected')->count(),
+        ];
+    }
+
     private function renderMarkdown(string $content): string
     {
         return Str::markdown($content, [
