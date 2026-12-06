@@ -44,6 +44,23 @@ class ArticleCrudTest extends TestCase
         $this->assertDatabaseHas('articles', ['title' => 'Test Article Title', 'status' => 'draft']);
     }
 
+    public function test_article_editor_saves_formatted_body_in_articles_content(): void
+    {
+        $this->actingAs($this->reporter)->post('/articles', [
+            'title' => 'Article editor draft',
+            'excerpt' => 'A short summary.',
+            'content' => "## Story heading\n\nA **formatted** paragraph.\n\n![News photo](https://example.com/photo.jpg)",
+            'content_format' => 'markdown',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $article = Article::where('title', 'Article editor draft')->firstOrFail();
+        $this->assertSame('draft', $article->status);
+        $this->assertStringContainsString('<h2>Story heading</h2>', $article->content);
+        $this->assertStringContainsString('<strong>formatted</strong>', $article->content);
+        $this->assertStringContainsString('src="https://example.com/photo.jpg"', $article->content);
+        $this->assertStringContainsString('alt="News photo"', $article->content);
+    }
+
     public function test_guest_cannot_create_article(): void
     {
         $this->post('/articles', ['title' => 'Test'])->assertRedirect('/login');
