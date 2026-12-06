@@ -4,7 +4,7 @@ import { useState } from 'react';
 import React from 'react';
 import PublicPagination from '@/components/public/PublicPagination';
 import PublicLayout from '@/layouts/public-layout';
-import type { Article, Category, Paginated, Tag } from '@/types';
+import type { ArticleCard, Category, Paginated, Tag } from '@/types';
 
 /* ─── Types ─────────────────────────────────────────── */
 interface OtherCategory {
@@ -14,10 +14,10 @@ interface OtherCategory {
 }
 interface Props {
     category: Category & { parent?: Category | null; children?: Category[] };
-    articles: Paginated<Article>;
+    articles: Paginated<ArticleCard>;
     tags?: Tag[];
     filters?: { sort?: string | null; tag?: string | null };
-    trending?: Article[];
+    trending?: ArticleCard[];
     otherCategories?: OtherCategory[];
 }
 
@@ -36,7 +36,7 @@ function fmtV(n: number) {
 }
 
 /* ─── Article row card ───────────────────────────────── */
-function ArticleRow({ article, accent }: { article: Article; accent: string }) {
+function ArticleRow({ article, accent }: { article: ArticleCard; accent: string }) {
     const cat = article.categories?.[0];
     const readTime = article.meta?.read_time;
     const isNew = article.published_at
@@ -109,7 +109,7 @@ function ArticleRow({ article, accent }: { article: Article; accent: string }) {
 }
 
 /* ─── Article grid card ──────────────────────────────── */
-function ArticleGridCard({ article, accent }: { article: Article; accent: string }) {
+function ArticleGridCard({ article, accent }: { article: ArticleCard; accent: string }) {
     const cat = article.categories?.[0];
     const isNew = article.published_at
         ? (Date.now() - new Date(article.published_at).getTime()) < 86400000 * 2 : false;
@@ -151,7 +151,7 @@ function ArticleGridCard({ article, accent }: { article: Article; accent: string
 }
 
 /* ─── Trending sidebar ───────────────────────────────── */
-function TrendingSidebar({ articles, accent }: { articles: Article[]; accent: string }) {
+function TrendingSidebar({ articles, accent }: { articles: ArticleCard[]; accent: string }) {
     if (!articles.length) return null;
     return (
         <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">

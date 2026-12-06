@@ -160,3 +160,21 @@ export type Article = {
     meta?: ArticleMeta | null;
     permissions?: ArticlePermissions;
 };
+
+export type ArticleCard = Pick<Article,
+    'id' | 'title' | 'slug' | 'excerpt' | 'featured_image_url' | 'views' | 'published_at' | 'updated_at'
+> & {
+    author?: Pick<User, 'id' | 'name'> | null;
+    categories?: Pick<Category, 'id' | 'name' | 'color' | 'slug'>[];
+    meta?: Pick<ArticleMeta, 'read_time'> | null;
+};
+
+export type ArticleListItem = Pick<Article,
+    'id' | 'title' | 'slug' | 'excerpt' | 'thumbnail_url' | 'featured_image_url' | 'status' |
+    'views' | 'published_at' | 'updated_at' | 'permissions'
+> & {
+    author?: Pick<User, 'id' | 'name'> | null;
+    categories?: Pick<Category, 'id' | 'name'>[];
+    tags?: Pick<Tag, 'id' | 'name'>[];
+    meta?: Pick<ArticleMeta, 'read_time' | 'word_count'> | null;
+};

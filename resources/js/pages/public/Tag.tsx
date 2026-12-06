@@ -1,11 +1,11 @@
 import { Head, Link, router } from '@inertiajs/react';
 import React from 'react';
 import PublicLayout from '@/layouts/public-layout';
-import type { Article, Paginated, Tag } from '@/types';
+import type { ArticleCard, Paginated, Tag } from '@/types';
 
 type Props = {
     tag: Tag;
-    articles: Paginated<Article>;
+    articles: Paginated<ArticleCard>;
     filters: { sort?: string };
 };
 

@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
-import type { Article, BreadcrumbItem, Category, Paginated, Tag, User } from '@/types';
+import type { ArticleListItem, BreadcrumbItem, Category, Paginated, Tag, User } from '@/types';
 
 type Filters = {
     search?: string;
@@ -17,7 +17,7 @@ type Filters = {
 };
 
 type Props = {
-    articles: Paginated<Article>;
+    articles: Paginated<ArticleListItem>;
     filters: Filters;
     statuses: string[];
     summary: Record<'total' | 'draft' | 'pending' | 'published' | 'rejected', number>;

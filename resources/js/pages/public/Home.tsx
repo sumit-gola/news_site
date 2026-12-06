@@ -3,17 +3,17 @@ import { Clock, Eye, ChevronLeft, ChevronRight, Flame, TrendingUp, Radio } from 
 import { useState, useEffect, useCallback } from 'react';
 import React from 'react';
 import PublicLayout from '@/layouts/public-layout';
-import type { Article, Category } from '@/types';
+import type { ArticleCard, Category } from '@/types';
 
 interface CategoryGroup extends Category {
-    articles: Article[];
+    articles: ArticleCard[];
 }
 
 interface Props {
-    featured: Article[];
-    latest: Article[];
-    trending: Article[];
-    editorPicks: Article[];
+    featured: ArticleCard[];
+    latest: ArticleCard[];
+    trending: ArticleCard[];
+    editorPicks: ArticleCard[];
     categoryGroups: CategoryGroup[];
 }
 
@@ -31,7 +31,7 @@ function timeAgo(date: string) {
     return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
-function CategoryBadge({ category, small }: { category: Category; small?: boolean }) {
+function CategoryBadge({ category, small }: { category: Pick<Category, 'name' | 'color'>; small?: boolean }) {
     return (
         <span
             className={`inline-block rounded font-semibold text-white ${small ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-xs'}`}
@@ -44,7 +44,7 @@ function CategoryBadge({ category, small }: { category: Category; small?: boolea
 
 // ── Breaking News Ticker ──────────────────────────────────────────────────────
 
-function BreakingTicker({ articles }: { articles: Article[] }) {
+function BreakingTicker({ articles }: { articles: ArticleCard[] }) {
     if (!articles.length) return null;
     // Duplicate items for a seamless infinite loop (CSS translateX -50%)
     const items = [...articles, ...articles];
@@ -76,7 +76,7 @@ function BreakingTicker({ articles }: { articles: Article[] }) {
 
 // ── Hero Slider ───────────────────────────────────────────────────────────────
 
-function HeroSlider({ articles }: { articles: Article[] }) {
+function HeroSlider({ articles }: { articles: ArticleCard[] }) {
     const [current, setCurrent] = useState(0);
     const [animating, setAnimating] = useState(false);
 
@@ -108,7 +108,7 @@ function HeroSlider({ articles }: { articles: Article[] }) {
                     className={`absolute inset-0 transition-opacity duration-700 ${i === current ? 'opacity-100' : 'opacity-0'}`}
                 >
                     {a.featured_image_url ? (
-                        <img src={a.featured_image_url} alt={a.title} className="size-full object-cover" />
+                        <img src={a.featured_image_url} alt={a.title} fetchPriority={i === 0 ? 'high' : 'low'} className="size-full object-cover" />
                     ) : (
                         <div
                             className="size-full"
@@ -203,7 +203,7 @@ function SectionHeader({ title, color, href }: { title: string; color?: string |
 
 // ── Latest News Sidebar ───────────────────────────────────────────────────────
 
-function LatestSidebar({ articles }: { articles: Article[] }) {
+function LatestSidebar({ articles }: { articles: ArticleCard[] }) {
     return (
         <aside className="flex flex-col gap-0 rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
             <div className="flex items-center gap-2 border-b border-gray-100 px-4 py-3 dark:border-gray-800">
@@ -235,7 +235,7 @@ function LatestSidebar({ articles }: { articles: Article[] }) {
 
 // ── Trending Bar ──────────────────────────────────────────────────────────────
 
-function TrendingBar({ articles }: { articles: Article[] }) {
+function TrendingBar({ articles }: { articles: ArticleCard[] }) {
     if (!articles.length) return null;
     return (
         <div className="flex items-stretch overflow-hidden rounded-xl border border-orange-100 bg-gradient-to-r from-orange-50 to-amber-50 dark:border-orange-900/30 dark:from-orange-950/30 dark:to-amber-950/20">
@@ -263,7 +263,7 @@ function TrendingBar({ articles }: { articles: Article[] }) {
 
 // ── Card Variants ─────────────────────────────────────────────────────────────
 
-function MiniCard({ article, color }: { article: Article; color?: string | null }) {
+function MiniCard({ article, color }: { article: ArticleCard; color?: string | null }) {
     const cat = article.categories?.[0];
     return (
         <Link href={`/news/${article.slug}`} className="group flex gap-3 rounded-lg p-2 transition hover:bg-gray-50 dark:hover:bg-gray-800/60">
@@ -305,7 +305,7 @@ function CategorySection({ group }: { group: CategoryGroup }) {
                     <Link href={`/news/${main.slug}`} className="group block h-full overflow-hidden rounded-xl bg-white shadow-sm transition hover:shadow-md dark:bg-gray-900">
                         <div className="relative overflow-hidden">
                             {main.featured_image_url ? (
-                                <img src={main.featured_image_url} alt={main.title} className="h-64 w-full object-cover transition duration-500 group-hover:scale-105" />
+                                <img src={main.featured_image_url} alt={main.title} loading="lazy" decoding="async" className="h-64 w-full object-cover transition duration-500 group-hover:scale-105" />
                             ) : (
                                 <div className="flex h-64 items-center justify-center" style={{ backgroundColor: `${group.color ?? '#dc2626'}15` }}>
                                     <span className="text-7xl font-black" style={{ color: `${group.color ?? '#dc2626'}30` }}>{main.title[0]}</span>
@@ -343,7 +343,7 @@ function CategorySection({ group }: { group: CategoryGroup }) {
 
 // ── Most Read Panel ───────────────────────────────────────────────────────────
 
-function MostRead({ articles }: { articles: Article[] }) {
+function MostRead({ articles }: { articles: ArticleCard[] }) {
     if (!articles.length) return null;
     return (
         <aside className="rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">

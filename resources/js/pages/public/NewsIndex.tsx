@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import React from 'react';
 import PublicPagination from '@/components/public/PublicPagination';
 import PublicLayout from '@/layouts/public-layout';
-import type { Article, Category, Paginated, Tag } from '@/types';
+import type { ArticleCard, Category, Paginated, Tag } from '@/types';
 
 type Filters = {
     q?: string; category?: string; tag?: string; author?: string;
@@ -12,7 +12,7 @@ type Filters = {
 };
 type AuthorOption = { id: number; name: string; slug: string };
 type Props = {
-    articles: Paginated<Article>;
+    articles: Paginated<ArticleCard>;
     filters: Filters;
     categories: Category[];
     tags: Tag[];
@@ -34,7 +34,7 @@ function fmtV(n: number) {
 }
 
 /* ─── Article row card ───────────────────────────────── */
-function ArticleRow({ article }: { article: Article }) {
+function ArticleRow({ article }: { article: ArticleCard }) {
     const cat = article.categories?.[0];
     const readTime = article.meta?.read_time;
     const isNew = article.published_at

@@ -35,7 +35,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import AppLayout from '@/layouts/app-layout';
-import type { Article, BreadcrumbItem, Category, Paginated, Tag, User } from '@/types';
+import type { ArticleListItem, BreadcrumbItem, Category, Paginated, Tag, User } from '@/types';
 
 type Filters = {
     search?: string;
@@ -50,7 +50,7 @@ type Filters = {
 };
 
 type Props = {
-    articles: Paginated<Article>;
+    articles: Paginated<ArticleListItem>;
     filters: Filters;
     statuses: string[];
     summary: Record<'total' | 'draft' | 'pending' | 'published' | 'rejected', number>;
@@ -488,7 +488,7 @@ export default function AdminArticleIndex({
 function ArticleRow({
     article, selected, onToggle, onPublish, onApprove, onReject, onDelete,
 }: {
-    article: Article;
+    article: ArticleListItem;
     selected: boolean;
     onToggle: () => void;
     onPublish: () => void;
@@ -497,8 +497,8 @@ function ArticleRow({
     onDelete: () => void;
 }) {
     const s = STATUS_META[article.status as keyof typeof STATUS_META] ?? STATUS_META.draft;
-    const readTime = (article as any).meta?.read_time;
-    const wordCount = (article as any).meta?.word_count;
+    const readTime = article.meta?.read_time;
+    const wordCount = article.meta?.word_count;
 
     const dateLabel = article.status === 'published' && article.published_at
         ? fmtDate(article.published_at)

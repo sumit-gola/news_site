@@ -21,6 +21,11 @@ use Inertia\Response;
 
 class ArticleController extends Controller
 {
+    private const LIST_COLUMNS = [
+        'id', 'user_id', 'title', 'slug', 'excerpt', 'thumbnail', 'featured_image',
+        'status', 'views', 'published_at', 'updated_at',
+    ];
+
     /**
      * Display a listing of articles (filtered by role and status).
      */
@@ -38,7 +43,8 @@ class ArticleController extends Controller
         $summary = $this->listingSummary($query);
 
         $articles = $query
-            ->with(['author', 'meta', 'categories', 'tags'])
+            ->select(self::LIST_COLUMNS)
+            ->with(['author:id,name', 'categories:id,name', 'tags:id,name'])
             ->when($request->status, fn ($builder) => $builder->where('status', $request->status))
             ->latest('updated_at')
             ->paginate(15)
@@ -86,7 +92,8 @@ class ArticleController extends Controller
         [$sortCol, $sortDir] = $sortMap[$request->sort ?? ''] ?? ['updated_at', 'desc'];
 
         $articles = $query
-            ->with(['author', 'meta', 'categories', 'tags'])
+            ->select(self::LIST_COLUMNS)
+            ->with(['author:id,name', 'meta:id,article_id,read_time,word_count', 'categories:id,name'])
             ->when($request->status, fn ($builder) => $builder->where('status', $request->status))
             ->orderBy($sortCol, $sortDir)
             ->paginate($perPage)
@@ -518,12 +525,21 @@ class ArticleController extends Controller
 
     private function listingSummary(Builder $query): array
     {
+        $counts = (clone $query)->toBase()->selectRaw(
+            'count(*) as total,
+             count(case when status = ? then 1 end) as draft,
+             count(case when status = ? then 1 end) as pending,
+             count(case when status = ? then 1 end) as published,
+             count(case when status = ? then 1 end) as rejected',
+            ['draft', 'pending', 'published', 'rejected'],
+        )->first();
+
         return [
-            'total'     => (clone $query)->count(),
-            'draft'     => (clone $query)->where('status', 'draft')->count(),
-            'pending'   => (clone $query)->where('status', 'pending')->count(),
-            'published' => (clone $query)->where('status', 'published')->count(),
-            'rejected'  => (clone $query)->where('status', 'rejected')->count(),
+            'total'     => (int) $counts->total,
+            'draft'     => (int) $counts->draft,
+            'pending'   => (int) $counts->pending,
+            'published' => (int) $counts->published,
+            'rejected'  => (int) $counts->rejected,
         ];
     }
 

@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Comment;
 use App\Models\Tag;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -14,12 +15,17 @@ use Inertia\Response;
 
 class PublicController extends Controller
 {
+    private const CARD_COLUMNS = [
+        'articles.id', 'articles.user_id', 'articles.title', 'articles.slug', 'articles.excerpt',
+        'articles.featured_image', 'articles.thumbnail', 'articles.views', 'articles.published_at', 'articles.updated_at',
+    ];
+
     // ─── News Listing ────────────────────────────────────────────────────────
 
     public function news(Request $request): Response
     {
-        $query = Article::published()
-            ->with(['author:id,name', 'categories:id,name,color,slug', 'tags:id,name,slug']);
+        $query = $this->articleCards()
+            ->with(['author:id,name', 'categories:id,name,color,slug']);
 
         $articles = $query
             ->when($request->get('q'), function ($q, $search) {
@@ -55,7 +61,7 @@ class PublicController extends Controller
                     'name' => $user->name,
                     'slug' => $this->authorSlug($user),
                 ]),
-            'navCategories' => $this->navCategories(),
+            'navCategories' => fn () => $this->navCategories(),
         ]);
     }
 
@@ -63,49 +69,48 @@ class PublicController extends Controller
 
     public function home(): Response
     {
-        $featured = Article::published()
-            ->with(['author:id,name', 'categories:id,name,color,slug'])
+        $featured = $this->articleCards()
+            ->with('categories:id,name,color,slug')
             ->limit(6)
             ->get()
             ->map(fn (Article $a) => $this->articleCardData($a));
 
-        $latest = Article::published()
-            ->with(['author:id,name', 'categories:id,name,color,slug'])
+        $latest = $this->articleCards()
+            ->with('categories:id,name,color,slug')
             ->latest('published_at')
             ->limit(10)
             ->get()
             ->map(fn (Article $a) => $this->articleCardData($a));
 
-        $trending = Article::published()
-            ->with(['author:id,name', 'categories:id,name,color,slug'])
+        $trending = $this->articleCards()
+            ->with('categories:id,name,color,slug')
             ->orderByDesc('views')
             ->limit(10)
             ->get()
             ->map(fn (Article $a) => $this->articleCardData($a));
 
-        $editorPicks = Article::published()
-            ->with(['author:id,name', 'categories:id,name,color,slug'])
+        $editorPicks = $this->articleCards()
+            ->with('categories:id,name,color,slug')
             ->inRandomOrder()
             ->limit(4)
             ->get()
             ->map(fn (Article $a) => $this->articleCardData($a));
 
-        // Per-category article groups (top 5 active main categories)
+        // Load the top four articles per category in one eager-load query.
         $categoryGroups = Category::active()
             ->whereNull('parent_id')
             ->orderBy('order')
             ->limit(6)
+            ->with(['articles' => fn ($articles) => $articles
+                ->select(self::CARD_COLUMNS)
+                ->published()
+                ->with('categories:id,name,color,slug')
+                ->limit(4)])
             ->get(['id', 'name', 'slug', 'color', 'icon', 'description'])
-            ->map(function (Category $cat) {
-                $articles = Article::published()
-                    ->with(['author:id,name', 'categories:id,name,color,slug'])
-                    ->whereHas('categories', fn ($q) => $q->where('categories.id', $cat->id))
-                    ->limit(4)
-                    ->get()
-                    ->map(fn (Article $a) => $this->articleCardData($a));
-
-                return array_merge($cat->toArray(), ['articles' => $articles]);
-            })
+            ->map(fn (Category $category) => [
+                ...$category->attributesToArray(),
+                'articles' => $category->articles->map(fn (Article $article) => $this->articleCardData($article)),
+            ])
             ->filter(fn ($group) => count($group['articles']) > 0)
             ->values();
 
@@ -115,7 +120,7 @@ class PublicController extends Controller
             'trending'       => $trending,
             'editorPicks'    => $editorPicks,
             'categoryGroups' => $categoryGroups,
-            'navCategories'  => $this->navCategories(),
+            'navCategories'  => fn () => $this->navCategories(),
         ]);
     }
 
@@ -129,15 +134,14 @@ class PublicController extends Controller
         $article->load(['author:id,name', 'categories:id,name,color,slug', 'tags:id,name,slug', 'meta']);
 
         $catIds  = $article->categories->pluck('id');
-        $related = Article::published()
-            ->with(['author:id,name', 'categories:id,name,color,slug'])
+        $related = $this->articleCards()
+            ->with('categories:id,name,color,slug')
             ->whereHas('categories', fn ($q) => $q->whereIn('categories.id', $catIds))
             ->where('id', '!=', $article->id)
             ->limit(4)
             ->get();
 
-        $trendingSidebar = Article::published()
-            ->with(['author:id,name', 'categories:id,name,color,slug'])
+        $trendingSidebar = $this->articleCards()
             ->orderByDesc('views')
             ->where('id', '!=', $article->id)
             ->limit(6)
@@ -148,17 +152,20 @@ class PublicController extends Controller
             ->where('article_id', $article->id)
             ->with([
                 'user:id,name',
+                'approvedReplies:id,parent_id,user_id,body,guest_name,created_at',
                 'approvedReplies.user:id,name',
             ])
             ->orderBy('created_at')
-            ->get()
+            ->get(['id', 'parent_id', 'user_id', 'body', 'guest_name', 'created_at'])
             ->map(fn (Comment $c) => $this->serializeComment($c, true));
 
         return Inertia::render('public/ArticleShow', [
-            'article'       => $this->articleCardData($article),
+            'article'       => array_merge($article->toArray(), [
+                'author_slug' => $article->author ? $this->authorSlug($article->author) : null,
+            ]),
             'related'       => $related->map(fn (Article $a) => $this->articleCardData($a)),
             'trending'      => $trendingSidebar->map(fn (Article $a) => $this->articleCardData($a)),
-            'navCategories' => $this->navCategories(),
+            'navCategories' => fn () => $this->navCategories(),
             'comments'      => $comments,
             'commentsCount' => Comment::approved()->where('article_id', $article->id)->count(),
         ]);
@@ -170,7 +177,7 @@ class PublicController extends Controller
     {
         abort_unless($category->is_active, 404);
 
-        $articles = Article::published()
+        $articles = $this->articleCards()
             ->with(['author:id,name', 'categories:id,name,color,slug'])
             ->whereHas('categories', fn ($q) => $q->where('categories.id', $category->id))
             ->when($request->get('tag'), fn ($q, $slug) => $q->whereHas('tags', fn ($tq) => $tq->where('slug', $slug)))
@@ -183,8 +190,8 @@ class PublicController extends Controller
         $category->load(['parent:id,name,slug', 'children' => fn ($q) => $q->where('is_active', true)->orderBy('order')]);
 
         // Trending articles in this category (sidebar)
-        $trending = Article::published()
-            ->with(['author:id,name', 'categories:id,name,color,slug'])
+        $trending = $this->articleCards()
+            ->with('categories:id,name,color,slug')
             ->whereHas('categories', fn ($q) => $q->where('categories.id', $category->id))
             ->orderByDesc('views')
             ->limit(6)
@@ -211,7 +218,7 @@ class PublicController extends Controller
                 ->get(['id', 'name', 'slug']),
             'trending'        => $trending,
             'otherCategories' => $otherCategories,
-            'navCategories'   => $this->navCategories(),
+            'navCategories'   => fn () => $this->navCategories(),
         ]);
     }
 
@@ -219,8 +226,8 @@ class PublicController extends Controller
 
     public function tag(Request $request, Tag $tag): Response
     {
-        $articles = Article::published()
-            ->with(['author:id,name', 'categories:id,name,color,slug', 'tags:id,name,slug'])
+        $articles = $this->articleCards()
+            ->with('author:id,name')
             ->whereHas('tags', fn ($q) => $q->where('tags.id', $tag->id))
             ->when($request->get('sort') === 'popular', fn ($q) => $q->reorder('views', 'desc'))
             ->when($request->get('sort') === 'oldest',  fn ($q) => $q->reorder('published_at', 'asc'))
@@ -232,7 +239,7 @@ class PublicController extends Controller
             'tag'           => $tag,
             'articles'      => $articles,
             'filters'       => $request->only(['sort']),
-            'navCategories' => $this->navCategories(),
+            'navCategories' => fn () => $this->navCategories(),
         ]);
     }
 
@@ -244,8 +251,8 @@ class PublicController extends Controller
 
         abort_unless($author !== null, 404);
 
-        $articles = Article::published()
-            ->with(['author:id,name', 'categories:id,name,color,slug', 'tags:id,name,slug'])
+        $articles = $this->articleCards()
+            ->with('categories:id,name,color,slug')
             ->where('user_id', $author->id)
             ->when($request->get('sort') === 'popular', fn ($q) => $q->reorder('views', 'desc'))
             ->when($request->get('sort') === 'oldest',  fn ($q) => $q->reorder('published_at', 'asc'))
@@ -254,11 +261,11 @@ class PublicController extends Controller
             ->through(fn (Article $a) => $this->articleCardData($a));
 
         // Author stats
-        $totalArticles = Article::published()->where('user_id', $author->id)->count();
+        $totalArticles = $articles->total();
         $totalViews    = Article::published()->where('user_id', $author->id)->sum('views');
 
         // Top 5 most-read articles (sidebar)
-        $mostRead = Article::published()
+        $mostRead = $this->articleCards()
             ->with(['categories:id,name,color,slug'])
             ->where('user_id', $author->id)
             ->orderByDesc('views')
@@ -289,7 +296,7 @@ class PublicController extends Controller
             'authorCategories' => $authorCategories,
             'articles'         => $articles,
             'filters'          => $request->only(['sort']),
-            'navCategories'    => $this->navCategories(),
+            'navCategories'    => fn () => $this->navCategories(),
         ]);
     }
 
@@ -301,7 +308,7 @@ class PublicController extends Controller
         $results = null;
 
         if ($q !== '') {
-            $results = Article::published()
+            $results = $this->articleCards()
                 ->with(['author:id,name', 'categories:id,name,color,slug'])
                 ->where(function ($query) use ($q) {
                     $query->where('title',   'like', "%{$q}%")
@@ -321,7 +328,7 @@ class PublicController extends Controller
             'query'         => $q,
             'filters'       => $request->only(['category', 'sort']),
             'categories'    => Category::active()->whereNull('parent_id')->orderBy('order')->get(['id', 'name', 'slug', 'color']),
-            'navCategories' => $this->navCategories(),
+            'navCategories' => fn () => $this->navCategories(),
         ]);
     }
 
@@ -372,7 +379,7 @@ class PublicController extends Controller
 
         return Inertia::render('public/StaticPage', [
             'page' => array_merge(['slug' => $slug], $pages[$slug]),
-            'navCategories' => $this->navCategories(),
+            'navCategories' => fn () => $this->navCategories(),
         ]);
     }
 
@@ -415,14 +422,15 @@ class PublicController extends Controller
         })->all();
     }
 
+    private function articleCards(): Builder
+    {
+        return Article::published()->select(self::CARD_COLUMNS);
+    }
+
     private function articleCardData(Article $article): array
     {
-        $articleData = $article->toArray();
-
-        return array_merge($articleData, [
-            'featured_image_url' => $article->featured_image_url,
-            'author_slug' => $article->author ? $this->authorSlug($article->author) : null,
-        ]);
+        // Eager loading the homepage category groups adds a pivot to each article.
+        return $article->makeHidden('pivot')->toArray();
     }
 
     private function authorSlug(User $user): string

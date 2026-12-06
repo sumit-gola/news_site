@@ -55,10 +55,10 @@ class HandleInertiaRequests extends Middleware
                 'success' => fn () => $request->session()->get('success'),
                 'error'   => fn () => $request->session()->get('error'),
             ],
-            'comments' => [
-                'pendingCount' => fn () => $this->pendingCommentCount(),
+            'comments' => fn () => [
+                'pendingCount' => $user?->isAdmin() ? $this->pendingCommentCount() : 0,
             ],
-            'navCategories' => fn () => $this->navCategories(),
+            'navCategories' => fn () => $request->routeIs('public.page.show') ? $this->navCategories() : [],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

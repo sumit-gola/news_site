@@ -2,10 +2,10 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Search, Clock, Eye, X } from 'lucide-react';
 import { useState } from 'react';
 import PublicLayout from '@/layouts/public-layout';
-import type { Article, Category, Paginated } from '@/types';
+import type { ArticleCard, Category, Paginated } from '@/types';
 
 interface Props {
-    results: Paginated<Article> | null;
+    results: Paginated<ArticleCard> | null;
     query: string;
     filters: { category?: string; sort?: string };
     categories: Category[];
@@ -36,7 +36,7 @@ function highlightText(text: string, keyword: string) {
     );
 }
 
-function ResultItem({ article, query }: { article: Article; query: string }) {
+function ResultItem({ article, query }: { article: ArticleCard; query: string }) {
     const cat = article.categories?.[0];
     return (
         <Link
@@ -93,7 +93,7 @@ function ResultItem({ article, query }: { article: Article; query: string }) {
     );
 }
 
-function Pagination({ data }: { data: Paginated<Article> }) {
+function Pagination({ data }: { data: Paginated<ArticleCard> }) {
     if (data.last_page <= 1) return null;
 
     return (

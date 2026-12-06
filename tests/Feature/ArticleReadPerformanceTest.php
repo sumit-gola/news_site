@@ -1,0 +1,126 @@
+<?php
+
+use App\Models\Article;
+use App\Models\Category;
+use App\Models\Comment;
+use App\Models\Role;
+use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
+
+test('homepage category cards keep the latest four published articles without loading article bodies', function () {
+    $author = User::factory()->create(['name' => 'News Author']);
+    $category = Category::create(['name' => 'News', 'slug' => 'news']);
+    $secondCategory = Category::create(['name' => 'More News', 'slug' => 'more-news', 'order' => 1]);
+
+    foreach (range(1, 5) as $day) {
+        $story = $author->articles()->create([
+            'title' => "Story {$day}",
+            'slug' => "story-{$day}",
+            'content' => '<p>Full story body.</p>',
+            'status' => 'published',
+            'published_at' => now()->subDays(6 - $day),
+        ]);
+
+        $story->categories()->attach($category);
+
+        if ($day === 5) {
+            $story->categories()->attach($secondCategory);
+        }
+    }
+
+    $draft = $author->articles()->create([
+        'title' => 'Draft',
+        'slug' => 'draft',
+        'content' => '<p>Draft body.</p>',
+        'published_at' => now(),
+    ]);
+    $draft->categories()->attach($category);
+
+    $this->get(route('home'))->assertInertia(fn (Assert $page) => $page
+        ->component('public/Home')
+        ->has('categoryGroups', 2)
+        ->has('categoryGroups.0.articles', 4)
+        ->where('categoryGroups.0.articles.0.slug', 'story-5')
+        ->where('categoryGroups.0.articles.3.slug', 'story-2')
+        ->where('categoryGroups.1.articles.0.slug', 'story-5')
+        ->missing('categoryGroups.0.articles.0.content')
+        ->missing('categoryGroups.0.articles.0.pivot'));
+
+    $this->get(route('public.search', ['q' => 'Story 5']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('public/Search')
+            ->where('results.total', 1)
+            ->where('results.data.0.author.name', $author->name)
+            ->missing('results.data.0.content'));
+});
+
+test('article detail preserves bylines, approved threads and the synchronous view count', function () {
+    $author = User::factory()->create(['name' => 'News Author']);
+    $article = $author->articles()->create([
+        'title' => 'Story',
+        'slug' => 'story',
+        'content' => '<p>Full story body.</p>',
+        'status' => 'published',
+        'published_at' => now(),
+    ]);
+    $comment = Comment::create([
+        'article_id' => $article->id,
+        'guest_name' => 'Reader',
+        'body' => 'An approved comment.',
+        'status' => 'approved',
+    ]);
+    foreach (['approved', 'pending'] as $status) {
+        Comment::create([
+            'article_id' => $article->id,
+            'parent_id' => $comment->id,
+            'user_id' => $author->id,
+            'body' => "A {$status} reply.",
+            'status' => $status,
+        ]);
+    }
+
+    $this->get(route('news.show', $article->slug))->assertInertia(fn (Assert $page) => $page
+        ->component('public/ArticleShow')
+        ->where('article.content', $article->content)
+        ->where('article.author_slug', "news-author-{$author->id}")
+        ->where('article.views', 1)
+        ->has('comments', 1)
+        ->has('comments.0.replies', 1)
+        ->where('comments.0.replies.0.author_name', $author->name)
+        ->where('commentsCount', 2));
+
+    $this->get(route('public.author.show', "news-author-{$author->id}"))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('public/Author')
+            ->where('stats.total_articles', 1)
+            ->where('stats.total_views', 1)
+            ->missing('articles.data.0.content'));
+
+    expect($article->fresh()->views)->toBe(1);
+});
+
+test('editorial listing keeps summary counts independent of the active status filter and remains admin-only', function () {
+    $admin = User::factory()->create();
+    $admin->roles()->attach(Role::create(['name' => 'admin', 'display_name' => 'Admin']));
+
+    foreach (['draft', 'pending', 'published', 'rejected'] as $status) {
+        Article::create([
+            'user_id' => $admin->id,
+            'title' => "Story {$status}",
+            'slug' => "story-{$status}",
+            'content' => '<p>Full story body.</p>',
+            'status' => $status,
+        ]);
+    }
+
+    $this->actingAs(User::factory()->create())->get(route('admin.articles.index'))->assertForbidden();
+    $this->actingAs($admin)
+        ->get(route('admin.articles.index', ['status' => 'pending']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/articles/index')
+            ->where('summary', ['total' => 4, 'draft' => 1, 'pending' => 1, 'published' => 1, 'rejected' => 1])
+            ->has('articles.data', 1)
+            ->where('articles.data.0.status', 'pending')
+            ->where('articles.data.0.permissions.approve', true)
+            ->missing('articles.data.0.content'));
+});

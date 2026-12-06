@@ -3,12 +3,12 @@ import { Clock, Eye, Calendar, User, Tag, Share2, Link2, ArrowLeft } from 'lucid
 import { useState } from 'react';
 import CommentSection, { type CommentItem } from '@/components/comments/CommentSection';
 import PublicLayout from '@/layouts/public-layout';
-import type { Article, Category } from '@/types';
+import type { Article, ArticleCard, Category } from '@/types';
 
 interface Props {
     article: Article;
-    related: Article[];
-    trending: Article[];
+    related: ArticleCard[];
+    trending: ArticleCard[];
     comments: CommentItem[];
     commentsCount: number;
 }
@@ -22,7 +22,7 @@ function timeAgo(date: string) {
     return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-function CategoryBadge({ category }: { category: Category }) {
+function CategoryBadge({ category }: { category: Pick<Category, 'name' | 'slug' | 'color'> }) {
     return (
         <Link
             href={`/category/${category.slug}`}
@@ -34,13 +34,13 @@ function CategoryBadge({ category }: { category: Category }) {
     );
 }
 
-function RelatedCard({ article }: { article: Article }) {
+function RelatedCard({ article }: { article: ArticleCard }) {
     const cat = article.categories?.[0];
     return (
         <Link href={`/news/${article.slug}`} className="group block">
             <div className="overflow-hidden rounded-lg bg-gray-100 dark:bg-gray-800">
                 {article.featured_image_url ? (
-                    <img src={article.featured_image_url} alt={article.title} className="h-36 w-full object-cover transition duration-300 group-hover:scale-105" />
+                    <img src={article.featured_image_url} alt={article.title} loading="lazy" decoding="async" className="h-36 w-full object-cover transition duration-300 group-hover:scale-105" />
                 ) : (
                     <div className="flex h-36 items-center justify-center" style={{ backgroundColor: cat ? `${cat.color}18` : '#f3f4f6' }}>
                         <span className="text-3xl font-black text-gray-300">{article.title[0]}</span>

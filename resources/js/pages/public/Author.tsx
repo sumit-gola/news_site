@@ -2,7 +2,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { Clock, Eye, BookOpen, TrendingUp, Calendar, Newspaper, BookMarked } from 'lucide-react';
 import PublicPagination from '@/components/public/PublicPagination';
 import PublicLayout from '@/layouts/public-layout';
-import type { Article, Paginated } from '@/types';
+import type { ArticleCard, Paginated } from '@/types';
 
 /* ─── Types ─────────────────────────────────────────── */
 type AuthorData = {
@@ -16,9 +16,9 @@ type AuthorCategory = {
 type Props = {
     author: AuthorData;
     stats: { total_articles: number; total_views: number };
-    mostRead: Article[];
+    mostRead: ArticleCard[];
     authorCategories: AuthorCategory[];
-    articles: Paginated<Article>;
+    articles: Paginated<ArticleCard>;
     filters: { sort?: string };
 };
 
@@ -47,7 +47,7 @@ function authorGradient(name: string) {
 }
 
 /* ─── Rich article row ───────────────────────────────── */
-function ArticleRow({ article }: { article: Article }) {
+function ArticleRow({ article }: { article: ArticleCard }) {
     const cat = article.categories?.[0];
     const readTime = article.meta?.read_time;
     const isNew = article.published_at
@@ -128,7 +128,7 @@ function ArticleRow({ article }: { article: Article }) {
 }
 
 /* ─── Most Read sidebar ──────────────────────────────── */
-function MostReadSidebar({ articles }: { articles: Article[] }) {
+function MostReadSidebar({ articles }: { articles: ArticleCard[] }) {
     if (!articles.length) return null;
     return (
         <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
