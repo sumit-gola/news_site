@@ -10,6 +10,7 @@ use App\Models\Comment;
 use App\Models\Tag;
 use App\Models\User;
 use App\Services\HtmlSanitizer;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
@@ -165,6 +166,17 @@ class ArticleController extends Controller
         ]);
     }
 
+    public function preview(Request $request): JsonResponse
+    {
+        $this->authorize('create', Article::class);
+
+        $validated = $request->validate(['content' => ['nullable', 'string']]);
+
+        return response()->json([
+            'html' => HtmlSanitizer::clean($this->renderMarkdown($validated['content'] ?? '')),
+        ]);
+    }
+
     /**
      * Store a newly created article in storage.
      */
@@ -180,6 +192,7 @@ class ArticleController extends Controller
             'slug'                       => ['nullable', 'string', 'max:255', Rule::unique('articles', 'slug')],
             'excerpt'                    => ['required', 'string', 'max:500'],
             'content'                    => ['required', 'string'],
+            'content_format'             => ['sometimes', 'in:markdown'],
             'thumbnail'                  => ['nullable'],
             'featured_image'             => ['nullable'],
             'use_thumbnail_as_featured'  => ['nullable', 'boolean'],
@@ -194,6 +207,10 @@ class ArticleController extends Controller
             'tag_names'                  => ['nullable', 'array'],
             'tag_names.*'                => ['string', 'max:50'],
         ]);
+
+        if (($validated['content_format'] ?? null) === 'markdown') {
+            $validated['content'] = $this->renderMarkdown($validated['content']);
+        }
 
         // Store uploaded images
         $thumbnailPath    = $this->storeImage($request->file('thumbnail'));
@@ -530,6 +547,15 @@ class ArticleController extends Controller
     /**
      * Build the persisted article payload from validated form input.
      */
+    private function renderMarkdown(string $content): string
+    {
+        return Str::markdown($content, [
+            'html_input' => 'escape',
+            'allow_unsafe_links' => false,
+            'renderer' => ['soft_break' => "<br>\n"],
+        ]);
+    }
+
     private function buildArticlePayload(array $validated, ?Article $article = null): array
     {
         return [
