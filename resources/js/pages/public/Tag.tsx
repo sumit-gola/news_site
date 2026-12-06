@@ -53,7 +53,7 @@ export default function TagPage({ tag, articles, filters = {} }: Props) {
                     <div className="rounded-xl border border-dashed p-10 text-center text-sm text-gray-500">No articles under this tag yet.</div>
                 ) : (
                     <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-                        {articles.data.map((article, index) => (
+                        {articles.data.map((article) => (
                             <React.Fragment key={article.id}>
                             <article className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
                                 <Link href={`/news/${article.slug}`} className="block overflow-hidden rounded-lg">

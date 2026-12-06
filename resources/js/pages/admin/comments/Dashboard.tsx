@@ -2,11 +2,10 @@ import { Head, Link, router } from '@inertiajs/react';
 import {
     MessageSquare, Clock, CheckCircle2, XCircle, AlertTriangle, Trash2,
     Users, UserCheck, TrendingUp, BarChart3, Calendar, ExternalLink,
-    ShieldCheck, ArrowRight, Zap, Activity,
+    ShieldCheck, ArrowRight,
 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 

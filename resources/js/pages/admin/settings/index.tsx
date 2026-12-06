@@ -1,5 +1,5 @@
 import AppLayout from '@/layouts/app-layout';
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -45,24 +45,6 @@ export default function SettingsIndex({ settings }: { settings: AllSettings }) {
                 {activeTab === 'email'   && <EmailSettings settings={settings.email ?? {}} />}
             </div>
         </AppLayout>
-    );
-}
-
-function SettingsForm({ group, children, settings }: { group: string; children: React.ReactNode; settings: SettingsGroup }) {
-    const form = useForm({ group, settings });
-
-    function handleSubmit(e: React.FormEvent) {
-        e.preventDefault();
-        form.post('/admin/settings');
-    }
-
-    return (
-        <form onSubmit={handleSubmit}>
-            {children}
-            <div className="mt-4">
-                <Button type="submit" disabled={form.processing}>Save {group.charAt(0).toUpperCase() + group.slice(1)} Settings</Button>
-            </div>
-        </form>
     );
 }
 

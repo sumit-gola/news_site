@@ -93,7 +93,7 @@ function ResultItem({ article, query }: { article: Article; query: string }) {
     );
 }
 
-function Pagination({ data, query }: { data: Paginated<Article>; query: string }) {
+function Pagination({ data }: { data: Paginated<Article> }) {
     if (data.last_page <= 1) return null;
 
     return (
@@ -232,7 +232,7 @@ export default function SearchPage({ results, query: initialQuery, filters = {},
                     ))}
                 </div>
 
-                {results && <Pagination data={results} query={initialQuery} />}
+                {results && <Pagination data={results} />}
 
 
                 {/* Empty / initial state */}

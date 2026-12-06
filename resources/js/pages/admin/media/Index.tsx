@@ -16,7 +16,6 @@ import {
     X,
 } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -73,10 +72,6 @@ function FileTypeIcon({ type }: { type: string }) {
     if (type === 'video')    return <Video className="size-8 text-purple-400" />;
     if (type === 'audio')    return <Music className="size-8 text-green-400" />;
     return <FileText className="size-8 text-gray-400" />;
-}
-
-function formatDate(iso: string) {
-    return new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────

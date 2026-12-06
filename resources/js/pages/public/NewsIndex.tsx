@@ -366,7 +366,7 @@ export default function NewsIndex({ articles, filters = {} as Filters, categorie
                             </div>
                         ) : (
                             <div className="flex flex-col gap-2.5">
-                                {articles.data.map((a, i) => (
+                                {articles.data.map((a) => (
                                     <React.Fragment key={a.id}>
                                         <ArticleRow article={a} />
                                     </React.Fragment>

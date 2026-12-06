@@ -1,6 +1,6 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { Clock, Eye, ChevronLeft, ChevronRight, Flame, TrendingUp, Radio } from 'lucide-react';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import React from 'react';
 import PublicLayout from '@/layouts/public-layout';
 import type { Article, Category } from '@/types';
@@ -421,7 +421,7 @@ export default function Home({ featured, latest, trending, editorPicks, category
                         <section className="lg:col-span-2">
                             <SectionHeader title="Latest Stories" href="/news" />
                             <div className="grid gap-4 md:grid-cols-2">
-                                {latest.slice(0, 6).map((article, index) => (
+                                {latest.slice(0, 6).map((article) => (
                                     <React.Fragment key={article.id}>
                                         <MiniCard article={article} color={article.categories?.[0]?.color} />
                                     </React.Fragment>

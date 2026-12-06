@@ -371,7 +371,7 @@ export default function CategoryPage({ category, articles, tags = [], filters = 
                             </div>
                         ) : viewMode === 'list' ? (
                             <div className="flex flex-col gap-2.5">
-                                {articles.data.map((a, i) => (
+                                {articles.data.map((a) => (
                                     <React.Fragment key={a.id}>
                                         <ArticleRow article={a} accent={accent} />
                                     </React.Fragment>
@@ -379,7 +379,7 @@ export default function CategoryPage({ category, articles, tags = [], filters = 
                             </div>
                         ) : (
                             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                                {articles.data.map((a, i) => (
+                                {articles.data.map((a) => (
                                     <React.Fragment key={a.id}>
                                         <ArticleGridCard article={a} accent={accent} />
                                     </React.Fragment>

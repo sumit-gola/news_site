@@ -10,7 +10,6 @@ import {
     Users,
 } from 'lucide-react';
 import * as React from 'react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -283,7 +282,6 @@ export default function RolesIndex({ roles, permissions }: PageProps) {
     const [modalOpen, setModalOpen] = React.useState(false);
     const [editRole, setEditRole] = React.useState<Role | null>(null);
     const [deleteRole, setDeleteRole] = React.useState<Role | null>(null);
-    const [activeTab, setActiveTab] = React.useState('roles');
 
     const totalPermissions = Object.values(permissions).flat().length;
 
@@ -413,7 +411,7 @@ export default function RolesIndex({ roles, permissions }: PageProps) {
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {Object.entries(permissions).map(([group, perms]) =>
+                                    {Object.values(permissions).map((perms) =>
                                         perms.map((perm) => {
                                             const assignedRoles = roles.filter((r) =>
                                                 r.permissions?.some((p) => p.id === perm.id)

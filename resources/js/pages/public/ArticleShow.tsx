@@ -114,7 +114,6 @@ export default function ArticleShow({ article, related, trending, comments, comm
     const pageUrl   = typeof window !== 'undefined' ? window.location.href : '';
     const readTime  = article.meta?.read_time ?? Math.max(1, Math.ceil(article.content.split(' ').length / 200));
     const wordCount = article.meta?.word_count ?? article.content.split(' ').length;
-    const primaryCategoryId = article.categories?.[0]?.id;
     const bookmarkKey = `bookmark:${article.id}`;
     const [bookmarked, setBookmarked] = useState<boolean>(() => {
         if (typeof window === 'undefined') return false;

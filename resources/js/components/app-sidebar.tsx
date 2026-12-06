@@ -39,7 +39,6 @@ import {
     SidebarMenuSubItem,
     SidebarGroup,
     SidebarGroupLabel,
-    SidebarSeparator,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import type { Auth, NavItem } from '@/types';
@@ -178,14 +177,6 @@ function CountBadge({ count, color = 'red' }: { count: number; color?: string })
             {count > 99 ? '99+' : count}
         </span>
     );
-}
-
-/* ── Shared nav item class builders ────────────────────────────── */
-function navItemCls(activeGradient: string, activeText: string, hoverBg: string, hoverText: string) {
-    return `group/item h-9 gap-3 rounded-lg px-3 font-medium transition-all duration-150
-        ${hoverBg} ${hoverText}
-        data-[active=true]:bg-gradient-to-r ${activeGradient}
-        data-[active=true]:${activeText} data-[active=true]:shadow-sm`;
 }
 
 /* ── Admin Nav ──────────────────────────────────────────────── */
