@@ -22,8 +22,6 @@ class ScrapeTejyugAdmin extends Command
     private const BASE_URL    = 'https://www.tejyug.com';
     private const LOGIN_URL   = 'https://www.tejyug.com/login';
     private const MANAGE_URL  = 'https://www.tejyug.com/manage-post';
-    private const EMAIL       = 'tejyugnews@gmail.com';
-    private const PASSWORD    = 'Tejyug@123#$';
 
     private array  $cookies   = [];
     private int    $userId;
@@ -33,6 +31,15 @@ class ScrapeTejyugAdmin extends Command
 
     public function handle(): int
     {
+        $email = config('services.tejyug.email');
+        $password = config('services.tejyug.password');
+
+        if (! is_string($email) || trim($email) === '' || ! is_string($password) || $password === '') {
+            $this->error('Configure TEJYUG_ADMIN_EMAIL and TEJYUG_ADMIN_PASSWORD before running the importer.');
+
+            return self::FAILURE;
+        }
+
         $this->userId = $this->resolveUserId();
         if (! $this->userId) {
             $this->error('No user found in the local database.');
@@ -40,7 +47,7 @@ class ScrapeTejyugAdmin extends Command
         }
 
         $this->info('Logging in to tejyug.com admin panel...');
-        if (! $this->login()) {
+        if (! $this->login($email, $password)) {
             $this->error('Login failed.');
             return self::FAILURE;
         }
@@ -79,7 +86,7 @@ class ScrapeTejyugAdmin extends Command
 
     // ─── Login ───────────────────────────────────────────────────────────────
 
-    private function login(): bool
+    private function login(string $email, string $password): bool
     {
         // Get CSRF token
         $resp = Http::timeout(20)->get(self::LOGIN_URL);
@@ -98,8 +105,8 @@ class ScrapeTejyugAdmin extends Command
             ->asForm()
             ->post(self::LOGIN_URL, [
                 '_token'   => $token,
-                'email'    => self::EMAIL,
-                'password' => self::PASSWORD,
+                'email'    => $email,
+                'password' => $password,
                 'remember' => 'on',
             ]);
 

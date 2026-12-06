@@ -22,6 +22,11 @@ return [
         'key' => env('RESEND_API_KEY'),
     ],
 
+    'tejyug' => [
+        'email' => env('TEJYUG_ADMIN_EMAIL'),
+        'password' => env('TEJYUG_ADMIN_PASSWORD'),
+    ],
+
     'ses' => [
         'key' => env('AWS_ACCESS_KEY_ID'),
         'secret' => env('AWS_SECRET_ACCESS_KEY'),

@@ -22,6 +22,20 @@ use Inertia\Inertia;
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', function () {
+        $user = request()->user();
+
+        if (! $user->isAdmin()) {
+            if ($user->isManager()) {
+                return redirect()->route('manager.dashboard');
+            }
+
+            if ($user->isReporter()) {
+                return redirect()->route('reporter.dashboard');
+            }
+
+            return redirect()->route('home');
+        }
+
         // Article stats
         $totalArticles     = Article::count();
         $publishedArticles = Article::where('status', 'published')->count();

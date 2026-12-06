@@ -19,11 +19,21 @@ function timeAgo(date: string) {
     return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-function highlightText(text: string, keyword: string): string {
-    if (!keyword.trim()) return text;
+function highlightText(text: string, keyword: string) {
+    if (!keyword.trim()) {
+        return text;
+    }
     const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const regex = new RegExp(`(${escaped})`, 'ig');
-    return text.replace(regex, '<mark class="bg-yellow-200 text-gray-900 px-0.5 rounded">$1</mark>');
+    return text.split(regex).map((part, index) =>
+        index % 2 === 1 ? (
+            <mark key={index} className="bg-yellow-200 text-gray-900 px-0.5 rounded">
+                {part}
+            </mark>
+        ) : (
+            part
+        ),
+    );
 }
 
 function ResultItem({ article, query }: { article: Article; query: string }) {
@@ -54,15 +64,13 @@ function ResultItem({ article, query }: { article: Article; query: string }) {
                         {cat.name}
                     </span>
                 )}
-                <h3
-                    className="mt-1 font-bold leading-snug transition group-hover:text-red-600 dark:group-hover:text-red-400"
-                    dangerouslySetInnerHTML={{ __html: highlightText(article.title, query) }}
-                />
+                <h3 className="mt-1 font-bold leading-snug transition group-hover:text-red-600 dark:group-hover:text-red-400">
+                    {highlightText(article.title, query)}
+                </h3>
                 {article.excerpt && (
-                    <p
-                        className="mt-1 line-clamp-2 text-sm text-gray-500 dark:text-gray-400"
-                        dangerouslySetInnerHTML={{ __html: highlightText(article.excerpt, query) }}
-                    />
+                    <p className="mt-1 line-clamp-2 text-sm text-gray-500 dark:text-gray-400">
+                        {highlightText(article.excerpt, query)}
+                    </p>
                 )}
                 <div className="mt-2 flex items-center gap-3 text-xs text-gray-400">
                     {article.author && <span>{article.author.name}</span>}

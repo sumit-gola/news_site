@@ -1,0 +1,1140 @@
+{
+  "schema_version": 1,
+  "audit_date": "2026-12-06",
+  "snapshot": "153804a82063c6febe72fd39897b23e99e6ea2d0",
+  "overall_health": 50,
+  "severity_counts": {
+    "Critical": 1,
+    "High": 17,
+    "Medium": 9,
+    "Low": 1,
+    "Informational": 0
+  },
+  "scores": [
+    {
+      "category": "Architecture",
+      "score": 65,
+      "weight_percentage": 8,
+      "deduction": 35,
+      "rationale": "CMS responsibilities fit one application. Route and workflow drift reduce clarity."
+    },
+    {
+      "category": "Security",
+      "score": 40,
+      "weight_percentage": 16,
+      "deduction": 60,
+      "rationale": "Embedded credential, staff/data authorization and browser trust-boundary failures."
+    },
+    {
+      "category": "Backend Quality",
+      "score": 58,
+      "weight_percentage": 10,
+      "deduction": 42,
+      "rationale": "Partial writes, inconsistent lifecycle checks and incomplete jobs."
+    },
+    {
+      "category": "Frontend Quality",
+      "score": 60,
+      "weight_percentage": 7,
+      "deduction": 40,
+      "rationale": "Reusable UI and page chunks offset by type errors, unsafe search and SSR/focus gaps."
+    },
+    {
+      "category": "Database Optimization",
+      "score": 53,
+      "weight_percentage": 8,
+      "deduction": 47,
+      "rationale": "Basic indexes and constraints exist, with schema drift, retention and sort costs."
+    },
+    {
+      "category": "API Design",
+      "score": 55,
+      "weight_percentage": 5,
+      "deduction": 45,
+      "rationale": "Small active web-JSON surface. Ad event contracts and media authorization are weak."
+    },
+    {
+      "category": "Performance",
+      "score": 56,
+      "weight_percentage": 8,
+      "deduction": 44,
+      "rationale": "Unbounded reads, synchronous counters and sampled sort work."
+    },
+    {
+      "category": "Scalability",
+      "score": 48,
+      "weight_percentage": 7,
+      "deduction": 52,
+      "rationale": "Hot write paths and database-backed defaults. Capacity remains unmeasured."
+    },
+    {
+      "category": "Maintainability",
+      "score": 58,
+      "weight_percentage": 6,
+      "deduction": 42,
+      "rationale": "Duplicate editorial logic, incomplete surfaces and failing static checks."
+    },
+    {
+      "category": "Testing",
+      "score": 42,
+      "weight_percentage": 8,
+      "deduction": 58,
+      "rationale": "Meaningful auth/CRUD tests exist. Local suite cannot run and major workflows lack coverage."
+    },
+    {
+      "category": "DevOps",
+      "score": 45,
+      "weight_percentage": 6,
+      "deduction": 55,
+      "rationale": "CI exists but runtime alignment, deterministic checks and release evidence are weak."
+    },
+    {
+      "category": "Observability",
+      "score": 32,
+      "weight_percentage": 4,
+      "deduction": 68,
+      "rationale": "Basic /up and logs exist. Correlation, monitoring and alerting are unverified."
+    },
+    {
+      "category": "Production Readiness",
+      "score": 35,
+      "weight_percentage": 7,
+      "deduction": 65,
+      "rationale": "Unresolved release-blocking security, data and reproducibility issues."
+    }
+  ],
+  "findings": [
+    {
+      "id": "SEC-01",
+      "category": "Security",
+      "severity": "Critical",
+      "confidence": "High",
+      "verification_status": "Static confirmed",
+      "phase": 1,
+      "affected_code": "app/Console/Commands/ScrapeTejyugAdmin.php:25-27,92-106",
+      "title": "External admin credential committed",
+      "existing_problematic_code": "A literal PASSWORD constant is passed in the admin login request. Values withheld.",
+      "root_cause": "A migration tool embeds a reusable credential in its source.",
+      "impact": "Potential unauthorized access to the upstream admin account if the credential remains valid. Rotation status is unknown.",
+      "recommended_solution": "Rotate and invalidate upstream credentials and sessions. Review upstream access logs and repository exposure.",
+      "proposed_implementation": "Read the importer credential from a dedicated service config backed by the secret store. Fail before network access when absent. Retire the command if migration is complete.",
+      "estimated_effort": "0.5–1 day",
+      "regression_risks": "Import automation may depend on the existing credential.",
+      "verification_steps": "Confirm rotation with the owner. Run source/history secret scanning with redacted output and exercise configuration with a stubbed upstream.",
+      "report": "SECURITY_AUDIT.md#sec-01",
+      "dependencies": "Upstream account owner and secret store access.",
+      "locations": [
+        {
+          "path": "app/Console/Commands/ScrapeTejyugAdmin.php",
+          "lines": "25-27,92-106"
+        }
+      ],
+      "expected_benefit": "Upstream admin exposure contained."
+    },
+    {
+      "id": "SEC-02",
+      "category": "Security",
+      "severity": "High",
+      "confidence": "High",
+      "verification_status": "Static confirmed",
+      "phase": 1,
+      "affected_code": "routes/web.php:23-99; app/Actions/Fortify/CreateNewUser.php:20-32; config/fortify.php:147",
+      "title": "Global editorial dashboard lacks role authorization",
+      "existing_problematic_code": "Route::middleware(['auth', 'verified']) wraps a response containing pending stories, comments and activity.",
+      "root_cause": "The default Fortify destination and staff dashboard share an authorization boundary.",
+      "impact": "Registered readers can receive internal editorial and moderation data. Email verification alone would still be insufficient.",
+      "recommended_solution": "Gate editorial metrics by role or explicit ability and provide an appropriate account landing page.",
+      "proposed_implementation": "Add a policy-backed dashboard ability at the route and align Fortify redirects and sidebar links with the reader, reporter and staff destinations.",
+      "estimated_effort": "1–2 days",
+      "regression_risks": "Existing auth redirects and reporter workflows may assume the global dashboard.",
+      "verification_steps": "Assert ordinary account responses omit editorial data and authorized staff retain access.",
+      "report": "SECURITY_AUDIT.md#sec-02",
+      "dependencies": "Agree on default landing by role.",
+      "locations": [
+        {
+          "path": "routes/web.php",
+          "lines": "23-99"
+        },
+        {
+          "path": "app/Actions/Fortify/CreateNewUser.php",
+          "lines": "20-32"
+        },
+        {
+          "path": "config/fortify.php",
+          "lines": "147"
+        }
+      ],
+      "expected_benefit": "Editorial dashboard privacy restored."
+    },
+    {
+      "id": "SEC-03",
+      "category": "Security",
+      "severity": "High",
+      "confidence": "High",
+      "verification_status": "Static confirmed",
+      "phase": 1,
+      "affected_code": "app/Models/User.php:18,169-171; app/Providers/FortifyServiceProvider.php:29-37; routes/web.php:110; vendor/laravel/framework/src/Illuminate/Auth/Middleware/EnsureEmailIsVerified.php:30-37",
+      "title": "Verification and inactive status do not enforce staff access",
+      "existing_problematic_code": "class User extends Authenticatable. isActive() returns the status. The stock verification middleware checks the MustVerifyEmail contract.",
+      "root_cause": "Account states exist without a corresponding enforcement path.",
+      "impact": "Unverified access survives verified middleware. Deactivated accounts can retain application access, including privileged sessions.",
+      "recommended_solution": "Enforce verification and active status at login and on existing authenticated requests. Establish a migration plan for staff whose verification status is null.",
+      "proposed_implementation": "Implement the verification contract, add shared active-account middleware and reject inactive identities in Fortify authentication. Revoke remember tokens and sessions as part of deactivation where supported.",
+      "estimated_effort": "2–3 days",
+      "regression_risks": "Imported accounts, 2FA, remembered sessions and email delivery can affect rollout.",
+      "verification_steps": "Verify intended registration, email-change, 2FA, deactivation and existing-session behavior across roles.",
+      "report": "SECURITY_AUDIT.md#sec-03",
+      "dependencies": "Verify email transport and approve inactive account transition.",
+      "locations": [
+        {
+          "path": "app/Models/User.php",
+          "lines": "18,169-171"
+        },
+        {
+          "path": "app/Providers/FortifyServiceProvider.php",
+          "lines": "29-37"
+        },
+        {
+          "path": "routes/web.php",
+          "lines": "110"
+        },
+        {
+          "path": "vendor/laravel/framework/src/Illuminate/Auth/Middleware/EnsureEmailIsVerified.php",
+          "lines": "30-37"
+        }
+      ],
+      "expected_benefit": "Account states govern access."
+    },
+    {
+      "id": "SEC-04",
+      "category": "Security",
+      "severity": "High",
+      "confidence": "High",
+      "verification_status": "Static confirmed",
+      "phase": 1,
+      "affected_code": "resources/js/pages/public/Search.tsx:22-27,57-64; app/Http/Controllers/ArticleController.php:575-585",
+      "title": "Search interprets article text as HTML",
+      "existing_problematic_code": "dangerouslySetInnerHTML receives highlightText(article.title, query) and the same for excerpt.",
+      "root_cause": "Regex escaping applies to the keyword only. Article text is interpolated into rendered HTML.",
+      "impact": "Stored editorial or imported text can cross the browser HTML trust boundary. Runtime exploitation was not tested.",
+      "recommended_solution": "Render highlights as React text and mark nodes.",
+      "proposed_implementation": "Use the escaped keyword regex to split text into segments. Render matched segments inside React mark elements and all other segments as text children.",
+      "estimated_effort": "0.5–1 day",
+      "regression_risks": "Highlighting may change for Unicode case matches or duplicate segments.",
+      "verification_steps": "Use harmless markup-shaped fixture text and assert it remains text while real matches render as mark nodes.",
+      "report": "SECURITY_AUDIT.md#sec-04",
+      "dependencies": "Preserve editorial highlight behavior.",
+      "locations": [
+        {
+          "path": "resources/js/pages/public/Search.tsx",
+          "lines": "22-27,57-64"
+        },
+        {
+          "path": "app/Http/Controllers/ArticleController.php",
+          "lines": "575-585"
+        }
+      ],
+      "expected_benefit": "Search renders safe highlights."
+    },
+    {
+      "id": "SEC-05",
+      "category": "Security",
+      "severity": "High",
+      "confidence": "High",
+      "verification_status": "Static confirmed. Execution impact deployment-dependent",
+      "phase": 1,
+      "affected_code": "app/Http/Controllers/EditorImageController.php:19-35; app/Http/Controllers/Admin/MediaController.php:36-64; routes/web.php:160-173; config/filesystems.php:41-46,77",
+      "title": "Public uploads use client-chosen extensions",
+      "existing_problematic_code": "$ext = strtolower($file->getClientOriginalExtension()); supplies the suffix for storeAs on the public disk.",
+      "root_cause": "Content validation and storage naming derive from different trust sources. Editor upload also lacks an editorial capability gate.",
+      "impact": "Misnamed public files and uncontrolled uploads. Server interpretation depends on the web-server media handler configuration.",
+      "recommended_solution": "Derive suffixes from trusted content type, gate uploads by ability and make media serving non-executable.",
+      "proposed_implementation": "Map approved inspected MIME values to fixed suffixes, use generated basenames and configure static-only media serving. Preserve existing media URLs during cleanup.",
+      "estimated_effort": "1–2 days",
+      "regression_risks": "Existing clients and media formats need compatibility review.",
+      "verification_steps": "Verify approved formats retain usable URLs, role restrictions hold and generated filenames use canonical suffixes.",
+      "report": "SECURITY_AUDIT.md#sec-05",
+      "dependencies": "Confirm supported media formats and static hosting controls.",
+      "locations": [
+        {
+          "path": "app/Http/Controllers/EditorImageController.php",
+          "lines": "19-35"
+        },
+        {
+          "path": "app/Http/Controllers/Admin/MediaController.php",
+          "lines": "36-64"
+        },
+        {
+          "path": "routes/web.php",
+          "lines": "160-173"
+        },
+        {
+          "path": "config/filesystems.php",
+          "lines": "41-46,77"
+        }
+      ],
+      "expected_benefit": "Uploads retain a safe content/file contract."
+    },
+    {
+      "id": "SEC-06",
+      "category": "Security",
+      "severity": "High",
+      "confidence": "High",
+      "verification_status": "Static confirmed. Reachability depends on command use",
+      "phase": 1,
+      "affected_code": "app/Console/Commands/DownloadArticleImages.php:39-78,94-115; app/Http/Controllers/ArticleController.php:228,345,597-608",
+      "title": "Image import lacks destination and transfer controls",
+      "existing_problematic_code": "A stored URL flows through FILTER_VALIDATE_URL into Http::pool with HTTP(S) redirects.",
+      "root_cause": "URL syntax checks do not enforce egress destinations or cap the streamed response size.",
+      "impact": "If the command processes untrusted stored URLs, server-side requests can cross network boundaries and fill temporary storage.",
+      "recommended_solution": "Restrict the importer to known media origins and enforce outbound network and transfer limits.",
+      "proposed_implementation": "Use an allowlisted fetch service with bounded streaming, reject unexpected redirects and enforce network-level egress controls for importer workers.",
+      "estimated_effort": "2–3 days",
+      "regression_risks": "Some archived images may come from hosts outside the allowlist.",
+      "verification_steps": "Use fake transport and controlled vendor fixtures to confirm allowed origins and transfer limits. Review the worker egress policy.",
+      "report": "SECURITY_AUDIT.md#sec-06",
+      "dependencies": "Obtain approved upstream media origins and egress ownership.",
+      "locations": [
+        {
+          "path": "app/Console/Commands/DownloadArticleImages.php",
+          "lines": "39-78,94-115"
+        },
+        {
+          "path": "app/Http/Controllers/ArticleController.php",
+          "lines": "228,345,597-608"
+        }
+      ],
+      "expected_benefit": "Importer traffic stays in approved network boundaries."
+    },
+    {
+      "id": "SEC-07",
+      "category": "Security",
+      "severity": "High",
+      "confidence": "High",
+      "verification_status": "Static confirmed for import paths. Existing content unverified",
+      "phase": 1,
+      "affected_code": "app/Console/Commands/ScrapeTejyug.php:151-165; app/Console/Commands/ScrapeTejyugAdmin.php:225-243; database/seeders/SqliteImportSeeder.php:169-184,265-276; resources/js/pages/public/ArticleShow.tsx:240; resources/js/pages/public/PageShow.tsx:164",
+      "title": "Legacy imports bypass the rich HTML trust boundary",
+      "existing_problematic_code": "Importers assign imported content directly. Public pages render stored HTML.",
+      "root_cause": "Sanitation lives in selected editor controller paths and is not shared by the import writers.",
+      "impact": "Legacy article or page markup can contain unsafe active content. Existing row contents were deliberately excluded from inspection.",
+      "recommended_solution": "Apply the same sanitation policy to every write path and introduce a compatibility-tested cleanup for historical HTML.",
+      "proposed_implementation": "Route imported body HTML through HtmlSanitizer::clean before persistence. Dry-run an idempotent backfill on approved copies and review formatting differences before rollout.",
+      "estimated_effort": "2–4 days",
+      "regression_risks": "Legitimate legacy embeds and editor markup could be removed.",
+      "verification_steps": "Use harmless legacy markup fixtures and verify approved rendering, rejected elements and repeatable backfills.",
+      "report": "SECURITY_AUDIT.md#sec-07",
+      "dependencies": "Agree on supported historical rich content.",
+      "locations": [
+        {
+          "path": "app/Console/Commands/ScrapeTejyug.php",
+          "lines": "151-165"
+        },
+        {
+          "path": "app/Console/Commands/ScrapeTejyugAdmin.php",
+          "lines": "225-243"
+        },
+        {
+          "path": "database/seeders/SqliteImportSeeder.php",
+          "lines": "169-184,265-276"
+        },
+        {
+          "path": "resources/js/pages/public/ArticleShow.tsx",
+          "lines": "240"
+        },
+        {
+          "path": "resources/js/pages/public/PageShow.tsx",
+          "lines": "164"
+        }
+      ],
+      "expected_benefit": "New and historical content use approved HTML rules."
+    },
+    {
+      "id": "SEC-08",
+      "category": "Security",
+      "severity": "High",
+      "confidence": "High",
+      "verification_status": "Static confirmed for routes. Intended media visibility unverified",
+      "phase": 2,
+      "affected_code": "routes/web.php:232,235-237; routes/PublicFrontend.php:19; app/Http/Controllers/Api/MediaController.php:17-32; app/Http/Controllers/CommentController.php:12-45",
+      "title": "Media listing and public write endpoints lack appropriate access and abuse controls",
+      "existing_problematic_code": "Media listing requires auth only. Public comment submission lacks an explicit throttle and persists guest metadata.",
+      "root_cause": "The editor picker endpoint and public write routes rely on generic web middleware.",
+      "impact": "Readers can list editorial media metadata. Repeated public comment submissions increase moderation load and data retention exposure.",
+      "recommended_solution": "Gate media listing by editorial permission and apply named per-identity/IP comment limits.",
+      "proposed_implementation": "Use a viewMedia policy and a named comment limiter with trusted proxy settings. Keep guest comments and approved moderation rules intact.",
+      "estimated_effort": "1–2 days",
+      "regression_risks": "Editorial picker and shared-network guest submissions need coverage.",
+      "verification_steps": "Check reader and editor access, expected rate-limit response and preservation of legitimate guest submissions.",
+      "report": "SECURITY_AUDIT.md#sec-08",
+      "dependencies": "Agree on editorial picker permissions and public rate limits.",
+      "locations": [
+        {
+          "path": "routes/web.php",
+          "lines": "232,235-237"
+        },
+        {
+          "path": "routes/PublicFrontend.php",
+          "lines": "19"
+        },
+        {
+          "path": "app/Http/Controllers/Api/MediaController.php",
+          "lines": "17-32"
+        },
+        {
+          "path": "app/Http/Controllers/CommentController.php",
+          "lines": "12-45"
+        }
+      ],
+      "expected_benefit": "Restricted media and manageable moderation writes."
+    },
+    {
+      "id": "SEC-09",
+      "category": "Security",
+      "severity": "High",
+      "confidence": "High",
+      "verification_status": "Schema confirmed. Data contents and exposure unverified",
+      "phase": 1,
+      "affected_code": "database/database.sqlite; .gitignore; database/seeders/SqliteImportSeeder.php:14-23",
+      "title": "Repository tracks a 75,546,624-byte database",
+      "existing_problematic_code": "SQLite schema contains users, sessions and comments with credential and personal-data fields. No row-level data was inspected.",
+      "root_cause": "The bundled database conflates an import snapshot and distributable source artifact.",
+      "impact": "Repository readers may receive sensitive records if populated. Binary history also complicates data retention and reproducible deployment.",
+      "recommended_solution": "Classify the snapshot with its owner in a restricted environment, move necessary data to protected storage and distribute synthetic fixtures.",
+      "proposed_implementation": "Remove the tracked DB through an approved repository change, ignore database artifacts, provision fresh DBs from migrations and consider approved history cleanup after evidence retention and rotation decisions.",
+      "estimated_effort": "1–3 days",
+      "regression_risks": "Local bootstrap and legacy import scripts may depend on the file.",
+      "verification_steps": "Verify clean-install fixtures and artifact exclusions. Obtain a documented data classification and handling decision.",
+      "report": "SECURITY_AUDIT.md#sec-09",
+      "dependencies": "Coordinate with snapshot owner and DB-01.",
+      "locations": [
+        {
+          "path": "database/database.sqlite",
+          "lines": null
+        },
+        {
+          "path": ".gitignore",
+          "lines": null
+        },
+        {
+          "path": "database/seeders/SqliteImportSeeder.php",
+          "lines": "14-23"
+        }
+      ],
+      "expected_benefit": "Application artifacts ship without operational data."
+    },
+    {
+      "id": "DB-01",
+      "category": "Database",
+      "severity": "High",
+      "confidence": "High",
+      "verification_status": "Read-only schema verified",
+      "phase": 1,
+      "affected_code": "database/database.sqlite; database/migrations/2026_04_17_000001_create_advertisements_table.php:14-50; app/Models/Advertisement.php:19-36,56-72,103-110",
+      "title": "Bundled advertisement schema diverges from application schema",
+      "existing_problematic_code": "The snapshot uses older fields including total_impressions and lacks placement_type, media_type and impressions_count used by current code.",
+      "root_cause": "A legacy snapshot and current migrations are treated as interchangeable database sources.",
+      "impact": "Current ad queries are incompatible with the untouched snapshot. Production schema and migration state are unknown.",
+      "recommended_solution": "Define separate fresh installation and legacy upgrade paths with explicit mapping and validation.",
+      "proposed_implementation": "Create a forward data migration or controlled import that maps placements, counters and media to the current schema. Keep a recoverable backup and avoid guessing field mappings.",
+      "estimated_effort": "2–5 days",
+      "regression_risks": "Counter history, ads and targeting semantics may be changed.",
+      "verification_steps": "Run isolated fresh and legacy migrations, compare row/counter totals, verify ad read/write queries and rehearse recovery.",
+      "report": "DATABASE_AUDIT.md#db-01",
+      "dependencies": "Secure legacy snapshot and confirm field mappings with ad operations.",
+      "locations": [
+        {
+          "path": "database/database.sqlite",
+          "lines": null
+        },
+        {
+          "path": "database/migrations/2026_04_17_000001_create_advertisements_table.php",
+          "lines": "14-50"
+        },
+        {
+          "path": "app/Models/Advertisement.php",
+          "lines": "19-36,56-72,103-110"
+        }
+      ],
+      "expected_benefit": "Predictable legacy and fresh upgrades."
+    },
+    {
+      "id": "DB-02",
+      "category": "Database",
+      "severity": "High",
+      "confidence": "High",
+      "verification_status": "Static confirmed",
+      "phase": 1,
+      "affected_code": "database/migrations/2026_01_01_000008_create_articles_table.php:16; database/migrations/2026_03_25_000001_create_pages_table.php:19; app/Http/Controllers/Settings/ProfileController.php:47-56; app/Http/Controllers/Admin/UserController.php:108-137",
+      "title": "Account deletion cascades into editorial content",
+      "existing_problematic_code": "Articles and pages use user_id constrained()->cascadeOnDelete(). Profile and admin flows delete the user.",
+      "root_cause": "Auth identity lifecycle and content ownership share a destructive foreign-key policy.",
+      "impact": "Account cleanup can physically delete articles and pages, bypassing normal content soft-delete paths and removing dependent rows.",
+      "recommended_solution": "Approve an editorial retention rule. Reassign or anonymize bylines before deleting an account.",
+      "proposed_implementation": "In one transaction, transfer owned content to an archival identity or adopt a nullable author reference with a preserved public byline. Keep session revocation separate from authorship.",
+      "estimated_effort": "2–4 days",
+      "regression_risks": "Bylines, owner permissions and privacy requirements need validation.",
+      "verification_steps": "Delete a fixture author from both interfaces and verify public content, assets and expected attribution remain available.",
+      "report": "DATABASE_AUDIT.md#db-02",
+      "dependencies": "Editorial and privacy owners approve lifecycle semantics.",
+      "locations": [
+        {
+          "path": "database/migrations/2026_01_01_000008_create_articles_table.php",
+          "lines": "16"
+        },
+        {
+          "path": "database/migrations/2026_03_25_000001_create_pages_table.php",
+          "lines": "19"
+        },
+        {
+          "path": "app/Http/Controllers/Settings/ProfileController.php",
+          "lines": "47-56"
+        },
+        {
+          "path": "app/Http/Controllers/Admin/UserController.php",
+          "lines": "108-137"
+        }
+      ],
+      "expected_benefit": "Author lifecycle preserves editorial records."
+    },
+    {
+      "id": "DB-03",
+      "category": "Database",
+      "severity": "Medium",
+      "confidence": "High",
+      "verification_status": "Static confirmed. Rollback not run",
+      "phase": 2,
+      "affected_code": "database/migrations/2026_03_25_000001_create_pages_table.php:18-27; database/migrations/2026_03_25_000002_update_pages_table_add_columns.php:20-50",
+      "title": "Conditional page migration rollback can drop original columns",
+      "existing_problematic_code": "up checks hasColumn. down drops every listed column if present.",
+      "root_cause": "The rollback does not know which schema objects its forward path added.",
+      "impact": "Rollback can remove page metadata or relations that already existed.",
+      "recommended_solution": "Design a forward reconciliation and make rollback policy explicit.",
+      "proposed_implementation": "Use explicit baseline versions and separate alterations by ownership. For irreversible transforms, document restoration from a validated backup rather than dropping inherited columns.",
+      "estimated_effort": "1–2 days",
+      "regression_risks": "Changing historical migrations can produce fresh and upgraded schema differences.",
+      "verification_steps": "Compare column and FK definitions across pristine and legacy fixtures before and after a rollback rehearsal.",
+      "report": "DATABASE_AUDIT.md#db-03",
+      "dependencies": "Legacy and fresh migration fixtures from DB-01.",
+      "locations": [
+        {
+          "path": "database/migrations/2026_03_25_000001_create_pages_table.php",
+          "lines": "18-27"
+        },
+        {
+          "path": "database/migrations/2026_03_25_000002_update_pages_table_add_columns.php",
+          "lines": "20-50"
+        }
+      ],
+      "expected_benefit": "Safe schema recovery."
+    },
+    {
+      "id": "DB-04",
+      "category": "Database",
+      "severity": "Medium",
+      "confidence": "High",
+      "verification_status": "Read-only plan verified on bundled SQLite",
+      "phase": 3,
+      "affected_code": "app/Http/Controllers/PublicController.php:19-41,299-315; database/migrations/2026_01_01_000008_create_articles_table.php:27-29",
+      "title": "Publication ordering and substring search need scale validation",
+      "existing_problematic_code": "Migration creates separate status and published_at indexes. The sampled ordered queries used the status index and a temporary B-tree.",
+      "root_cause": "The existing index order does not serve the sampled filter and sort together. Leading wildcard search stays a residual predicate.",
+      "impact": "Ordered feeds and search can get more expensive as the published set grows. No latency was measured.",
+      "recommended_solution": "Test a composite feed index and evaluate a multilingual full-text option against existing search behavior.",
+      "proposed_implementation": "Evaluate (status, deleted_at, published_at, id) with deterministic published_at/id ordering. Compare plans and load results before adopting. Introduce engine-appropriate full-text search separately.",
+      "estimated_effort": "2–4 days",
+      "regression_risks": "New indexes increase write overhead. Tokenization can alter Hindi and English search matches.",
+      "verification_steps": "Compare plans and latency on representative cardinalities, document write cost and run multilingual relevance fixtures.",
+      "report": "DATABASE_AUDIT.md#db-04",
+      "dependencies": "Representative database and performance targets.",
+      "locations": [
+        {
+          "path": "app/Http/Controllers/PublicController.php",
+          "lines": "19-41,299-315"
+        },
+        {
+          "path": "database/migrations/2026_01_01_000008_create_articles_table.php",
+          "lines": "27-29"
+        }
+      ],
+      "expected_benefit": "Less sort work if verified on target workloads."
+    },
+    {
+      "id": "BE-01",
+      "category": "Backend",
+      "severity": "High",
+      "confidence": "High",
+      "verification_status": "Static confirmed",
+      "phase": 2,
+      "affected_code": "app/Http/Controllers/ArticleController.php:227-259,344-369,395-473,481-545",
+      "title": "Editorial writes can partially apply or race",
+      "existing_problematic_code": "Article, meta, category/tag syncs and audit records are separate writes. Workflow checks precede updates.",
+      "root_cause": "The workflow lacks a shared transaction and compare-and-set transition. Public file operations have a separate lifecycle.",
+      "impact": "Failed requests can leave partial metadata. Concurrent editorial actions can overwrite state or duplicate audit events.",
+      "recommended_solution": "Make DB mutations atomic and make transitions conditional on the expected prior state.",
+      "proposed_implementation": "Use a transaction for row, relationships and audit mutations. Use conditional update or lock/reload within the transaction for transitions. Stage new files and compensate on failure.",
+      "estimated_effort": "3–5 days",
+      "regression_risks": "Bulk behavior, approval history and uploads require compatibility checks.",
+      "verification_steps": "Inject DB/storage failures on fixtures and verify atomic relationships and consistent outcomes under competing workflow actions.",
+      "report": "ARCHITECTURE_REVIEW.md#be-01",
+      "dependencies": "Document the current article state transition contract.",
+      "locations": [
+        {
+          "path": "app/Http/Controllers/ArticleController.php",
+          "lines": "227-259,344-369,395-473,481-545"
+        }
+      ],
+      "expected_benefit": "Consistent article state and audit history."
+    },
+    {
+      "id": "BE-02",
+      "category": "Backend",
+      "severity": "High",
+      "confidence": "High",
+      "verification_status": "Static confirmed",
+      "phase": 2,
+      "affected_code": "app/Http/Controllers/CategoryController.php:187-193,244-263; app/Models/Category.php:135-141",
+      "title": "Category reorder skips hierarchy integrity checks",
+      "existing_problematic_code": "reorder validates existence and updates each parent_id directly. update has separate ancestry validation.",
+      "root_cause": "The batch path bypasses the rule used by single updates and writes the graph incrementally.",
+      "impact": "Invalid or partial trees can remove categories from navigation or break recursive traversal.",
+      "recommended_solution": "Validate the complete proposed graph and commit one atomic reorder.",
+      "proposed_implementation": "Normalize IDs, reject duplicate nodes and cycles across persisted and incoming parent edges, then apply changed rows inside a transaction with concurrency protection.",
+      "estimated_effort": "2–3 days",
+      "regression_risks": "Drag-and-drop clients may submit partial trees and expect stable sort order.",
+      "verification_steps": "Verify valid partial reorder, invalid graph rejection and rollback on mid-batch failure.",
+      "report": "ARCHITECTURE_REVIEW.md#be-02",
+      "dependencies": "Confirm hierarchy depth and ordering behavior.",
+      "locations": [
+        {
+          "path": "app/Http/Controllers/CategoryController.php",
+          "lines": "187-193,244-263"
+        },
+        {
+          "path": "app/Models/Category.php",
+          "lines": "135-141"
+        }
+      ],
+      "expected_benefit": "Valid category graph after updates."
+    },
+    {
+      "id": "BE-03",
+      "category": "API",
+      "severity": "High",
+      "confidence": "High",
+      "verification_status": "Static confirmed",
+      "phase": 2,
+      "affected_code": "app/Http/Controllers/AdvertisementController.php:45-61; routes/web.php:235-237; resources/js/components/ads/useAds.ts:28-29,63-70",
+      "title": "Ad analytics accept unverified repeated events",
+      "existing_problematic_code": "trackImpression and trackClick increment model counters directly. Browser memory only suppresses repeated impressions locally.",
+      "root_cause": "The backend has no event eligibility, durable deduplication or explicit throttle at these routes.",
+      "impact": "Ad reporting admits duplicated or out-of-window events and generates contention on popular ad rows.",
+      "recommended_solution": "Validate ad eligibility and use bounded, deduplicated events with rate limiting.",
+      "proposed_implementation": "Issue a short-lived delivery event ID, persist or buffer accepted events with a unique event key and aggregate counters asynchronously. Define separate click and impression semantics.",
+      "estimated_effort": "3–5 days",
+      "regression_risks": "Existing metrics and reporting comparisons need migration planning.",
+      "verification_steps": "Verify duplicates count once, ineligible ads do not increment and accepted events reconcile with aggregates.",
+      "report": "ARCHITECTURE_REVIEW.md#be-03",
+      "dependencies": "Agree on event deduplication, reporting and freshness.",
+      "locations": [
+        {
+          "path": "app/Http/Controllers/AdvertisementController.php",
+          "lines": "45-61"
+        },
+        {
+          "path": "routes/web.php",
+          "lines": "235-237"
+        },
+        {
+          "path": "resources/js/components/ads/useAds.ts",
+          "lines": "28-29,63-70"
+        }
+      ],
+      "expected_benefit": "Trustworthy ad event accounting."
+    },
+    {
+      "id": "BE-04",
+      "category": "Backend",
+      "severity": "Medium",
+      "confidence": "High",
+      "verification_status": "Static confirmed",
+      "phase": 2,
+      "affected_code": "routes/console.php:6-8; app/Jobs/PublishScheduledArticlesJob.php:19-30; app/Jobs/SendNewsletterJob.php:19-35; config/queue.php:43; database/migrations/2026_01_01_000008_create_articles_table.php:22",
+      "title": "Newsletter and scheduled publishing are incomplete",
+      "existing_problematic_code": "No schedule or dispatch was found. Publishing expects scheduled_at and scheduled state outside fresh migrations. Newsletter references a missing model and sets timeout 120 against default retry_after 90 on the database queue.",
+      "root_cause": "Scaffolded workflows were never wired to schema, operational scheduling or delivery state.",
+      "impact": "Enabling these routes/jobs as-is can fail or duplicate mail during retries. The publisher mutates the same predicate used by offset batching.",
+      "recommended_solution": "Retire unused functionality or approve and complete it before enabling.",
+      "proposed_implementation": "For publishing use stable ID batching and conditional transitions with scheduler locking. For newsletter add a consent-backed subscriber model and unique delivery ledger; align timeout below retry_after and define failed-job recovery.",
+      "estimated_effort": "4–8 days if enabled",
+      "regression_risks": "New scheduling and email rules require editorial and consent decisions.",
+      "verification_steps": "Verify batch completeness under concurrency, duplicate delivery prevention and retry recovery with fake mail.",
+      "report": "ARCHITECTURE_REVIEW.md#be-04",
+      "dependencies": "Product approval and queue/mail setup if continuing.",
+      "locations": [
+        {
+          "path": "routes/console.php",
+          "lines": "6-8"
+        },
+        {
+          "path": "app/Jobs/PublishScheduledArticlesJob.php",
+          "lines": "19-30"
+        },
+        {
+          "path": "app/Jobs/SendNewsletterJob.php",
+          "lines": "19-35"
+        },
+        {
+          "path": "config/queue.php",
+          "lines": "43"
+        },
+        {
+          "path": "database/migrations/2026_01_01_000008_create_articles_table.php",
+          "lines": "22"
+        }
+      ],
+      "expected_benefit": "Predictable jobs or removal of dormant obligations."
+    },
+    {
+      "id": "PERF-01",
+      "category": "Performance",
+      "severity": "High",
+      "confidence": "High",
+      "verification_status": "Static confirmed. Cost unmeasured",
+      "phase": 2,
+      "affected_code": "app/Http/Controllers/PublicController.php:19-41,65-117,125-164,419-427; app/Http/Controllers/PageController.php:208-214",
+      "title": "Public reads perform unbounded and write-heavy work",
+      "existing_problematic_code": "News passes request per_page directly to paginate. Article detail loads all approved threads and increments views synchronously. Home queries articles per selected category.",
+      "root_cause": "Read paths reuse wide models and put counters and full threads on the response path.",
+      "impact": "Large requests inflate database work and payloads. Viral articles create write contention and expensive render paths.",
+      "recommended_solution": "Bound result sizes, slim list projections and separate counters and comment fetches from page rendering.",
+      "proposed_implementation": "Validate per_page between 1 and an agreed cap, use explicit card fields, paginate threads and batch view updates with a clear durability target. Measure home queries before replacing bounded category loops.",
+      "estimated_effort": "3–5 days",
+      "regression_risks": "Displayed counts may become eventually consistent and older comment links need handling.",
+      "verification_steps": "Assert page caps and response shape, record query count/payload size and benchmark hot article traffic.",
+      "report": "PERFORMANCE_AUDIT.md#perf-01",
+      "dependencies": "Public response contracts and event durability requirements.",
+      "locations": [
+        {
+          "path": "app/Http/Controllers/PublicController.php",
+          "lines": "19-41,65-117,125-164,419-427"
+        },
+        {
+          "path": "app/Http/Controllers/PageController.php",
+          "lines": "208-214"
+        }
+      ],
+      "expected_benefit": "Bounded news pages and detail response cost."
+    },
+    {
+      "id": "FE-01",
+      "category": "Frontend",
+      "severity": "Medium",
+      "confidence": "High",
+      "verification_status": "Static confirmed. SSR runtime unverified",
+      "phase": 3,
+      "affected_code": "resources/js/components/ads/useAds.ts:8-12,35-59; resources/js/components/ads/AdPopup.tsx:38-55; resources/js/ssr.tsx:1-26; vite.config.ts:11",
+      "title": "Ad UI assumes browser globals and incomplete modal behavior",
+      "existing_problematic_code": "useState<DeviceType>(detectDevice) reads window during render. Popup declares a dialog with aria-modal.",
+      "root_cause": "Device detection and popup behavior are implemented outside SSR-safe and accessible primitives.",
+      "impact": "SSR can fail when mounting ad hooks. Keyboard focus can leave or fail to return from the modal.",
+      "recommended_solution": "Initialize a render-safe device state and use an accessible dialog primitive.",
+      "proposed_implementation": "Determine viewport after mount using matchMedia with listener cleanup. Abort superseded ad requests. Use existing dialog controls for focus trap, Escape and restoration.",
+      "estimated_effort": "2–3 days",
+      "regression_risks": "Device-targeted impressions and first-render ad behavior can shift.",
+      "verification_steps": "Run server-render/hydration smoke tests and keyboard navigation on desktop and mobile.",
+      "report": "CODE_QUALITY_REPORT.md#fe-01",
+      "dependencies": "Existing ad placements and supported browser matrix.",
+      "locations": [
+        {
+          "path": "resources/js/components/ads/useAds.ts",
+          "lines": "8-12,35-59"
+        },
+        {
+          "path": "resources/js/components/ads/AdPopup.tsx",
+          "lines": "38-55"
+        },
+        {
+          "path": "resources/js/ssr.tsx",
+          "lines": "1-26"
+        },
+        {
+          "path": "vite.config.ts",
+          "lines": "11"
+        }
+      ],
+      "expected_benefit": "SSR-safe ads and improved modal interaction."
+    },
+    {
+      "id": "FE-02",
+      "category": "Frontend",
+      "severity": "Medium",
+      "confidence": "High",
+      "verification_status": "Tool verified",
+      "phase": 4,
+      "affected_code": "resources/js/pages/articles/Create.tsx:433,451; resources/js/components/media/MediaPickerModal.tsx:123; resources/js/components/ui/command.tsx:51; resources/js/components/ads/AdRenderer.tsx:73; eslint.config.js",
+      "title": "TypeScript and ESLint checks fail",
+      "existing_problematic_code": "Type errors include nullable React refs and incompatible component props. ESLint emitted 787 errors and 10 warnings.",
+      "root_cause": "Shared UI contracts and feature implementations drifted while workflows used auto-fixing commands.",
+      "impact": "Broken type boundaries and broad lint debt make regressions harder to isolate.",
+      "recommended_solution": "Fix functional type mismatches first and stage style cleanup by module.",
+      "proposed_implementation": "Accept a nullable HTMLInputElement ref at the ref consumer, align Tabs/Dialog props with their components, remove unsupported video loading and configure Node globals for scripts. Make non-mutating checks required.",
+      "estimated_effort": "2–5 days",
+      "regression_risks": "Component API fixes affect existing callers.",
+      "verification_steps": "Run tsc --noEmit and eslint with zero errors, then smoke-test CMS editor and media workflows.",
+      "report": "CODE_QUALITY_REPORT.md#fe-02",
+      "dependencies": "OPS-01 platform and check commands configured.",
+      "locations": [
+        {
+          "path": "resources/js/pages/articles/Create.tsx",
+          "lines": "433,451"
+        },
+        {
+          "path": "resources/js/components/media/MediaPickerModal.tsx",
+          "lines": "123"
+        },
+        {
+          "path": "resources/js/components/ui/command.tsx",
+          "lines": "51"
+        },
+        {
+          "path": "resources/js/components/ads/AdRenderer.tsx",
+          "lines": "73"
+        },
+        {
+          "path": "eslint.config.js",
+          "lines": null
+        }
+      ],
+      "expected_benefit": "Stable compile-time feature contracts."
+    },
+    {
+      "id": "ARCH-01",
+      "category": "Architecture",
+      "severity": "Medium",
+      "confidence": "High",
+      "verification_status": "Static confirmed",
+      "phase": 3,
+      "affected_code": "bootstrap/app.php:13-20; routes/web.php:23-99,232-237; app/Http/Controllers/Api/ArticleApiController.php:18; resources/js/pages/admin/menus/index.tsx:62",
+      "title": "Routing and feature surfaces have drifted",
+      "existing_problematic_code": "Only web, console and public route files are loaded. Some JSON controllers and admin pages have no active route. Dashboard query logic lives in a route closure.",
+      "root_cause": "Starter and unfinished features accumulated without a clear runtime inventory.",
+      "impact": "Support and maintenance effort goes to unreachable code; integrations can assume endpoints are live.",
+      "recommended_solution": "Document the active surface and remove or complete dormant modules after confirming ownership.",
+      "proposed_implementation": "Move dashboard queries into a controller with a tested prop contract. Keep existing route names and URLs. Remove unreferenced API controllers and UI only after route and import inventory review.",
+      "estimated_effort": "2–4 days",
+      "regression_risks": "External consumers or future branches may reference dormant contracts.",
+      "verification_steps": "Compare route lists before and after cleanup and exercise all active staff and public links.",
+      "report": "ARCHITECTURE_REVIEW.md#arch-01",
+      "dependencies": "Confirm dormant consumers and active route inventory.",
+      "locations": [
+        {
+          "path": "bootstrap/app.php",
+          "lines": "13-20"
+        },
+        {
+          "path": "routes/web.php",
+          "lines": "23-99,232-237"
+        },
+        {
+          "path": "app/Http/Controllers/Api/ArticleApiController.php",
+          "lines": "18"
+        },
+        {
+          "path": "resources/js/pages/admin/menus/index.tsx",
+          "lines": "62"
+        }
+      ],
+      "expected_benefit": "Discoverable active routing and smaller maintenance surface."
+    },
+    {
+      "id": "QA-01",
+      "category": "Testing",
+      "severity": "High",
+      "confidence": "High",
+      "verification_status": "Static and tool verified",
+      "phase": 4,
+      "affected_code": "tests/Pest.php:14-16; tests/Feature/Articles/ArticleCrudTest.php; phpunit.xml:22-34; .github/workflows/tests.yml:19-56",
+      "title": "Reliability coverage misses major production workflows",
+      "existing_problematic_code": "Feature suite uses SQLite in memory, sync queues and array-backed mail, cache and sessions. Available PHP could not start the suite.",
+      "root_cause": "Starter auth coverage and article CRUD tests do not exercise production integrations and failure semantics.",
+      "impact": "Authorization regressions, database drift, concurrent writes and delivery failures can pass routine checks.",
+      "recommended_solution": "Restore executable CI and add regression coverage for prioritized issues and production-engine contracts.",
+      "proposed_implementation": "Add role-matrix tests, legacy/fresh migration jobs, storage-failure tests, concurrent state tests and a browser smoke suite for authoring, discovery and ads.",
+      "estimated_effort": "4–8 days",
+      "regression_risks": "Tests using real shared services need isolated fixtures and cleanup.",
+      "verification_steps": "Require green reproducible CI, capture result counts and demonstrate release-gate failures on known regressions.",
+      "report": "TESTING_AUDIT.md#qa-01",
+      "dependencies": "OPS-01 and upstream fixture access.",
+      "locations": [
+        {
+          "path": "tests/Pest.php",
+          "lines": "14-16"
+        },
+        {
+          "path": "tests/Feature/Articles/ArticleCrudTest.php",
+          "lines": null
+        },
+        {
+          "path": "phpunit.xml",
+          "lines": "22-34"
+        },
+        {
+          "path": ".github/workflows/tests.yml",
+          "lines": "19-56"
+        }
+      ],
+      "expected_benefit": "Release checks catch regressions in high-risk workflows."
+    },
+    {
+      "id": "OPS-01",
+      "category": "DevOps",
+      "severity": "High",
+      "confidence": "High",
+      "verification_status": "Tool and static verified",
+      "phase": 1,
+      "affected_code": "composer.json:12; composer.lock; .github/workflows/tests.yml:22,41; .github/workflows/lint.yml:16-43",
+      "title": "Runtime and CI checks do not match locked dependencies",
+      "existing_problematic_code": "Root PHP constraint is ^8.3 and the test matrix includes 8.3. Installed Symfony 8.0.7 requires PHP >=8.4. CI installs npm packages with npm i and lint workflow grants contents write.",
+      "root_cause": "Runtime support and lockfile resolution were changed independently. Quality workflow mutates files before validation.",
+      "impact": "A supported matrix entry cannot install the current locked set. Type failures can reach build and deployment without an explicit gate.",
+      "recommended_solution": "Choose a supported platform consistent with the lock and make builds deterministic.",
+      "proposed_implementation": "Declare PHP >=8.4 within the supported major or resolve an 8.3-compatible lock by design. Use npm ci, permissions contents: read, non-mutating check commands and immutable action refs.",
+      "estimated_effort": "1–2 days",
+      "regression_risks": "Deployment platforms might still run PHP 8.3. Confirm compatibility before moving the floor.",
+      "verification_steps": "Clean-install using the selected matrix and lockfiles. Require PHP tests, typecheck, lint and build.",
+      "report": "DEVOPS_AUDIT.md#ops-01",
+      "dependencies": "Select the supported PHP/Node runtime baseline.",
+      "locations": [
+        {
+          "path": "composer.json",
+          "lines": "12"
+        },
+        {
+          "path": "composer.lock",
+          "lines": null
+        },
+        {
+          "path": ".github/workflows/tests.yml",
+          "lines": "22,41"
+        },
+        {
+          "path": ".github/workflows/lint.yml",
+          "lines": "16-43"
+        }
+      ],
+      "expected_benefit": "Deterministic builds and enforceable runtime support."
+    },
+    {
+      "id": "OPS-02",
+      "category": "DevOps",
+      "severity": "High",
+      "confidence": "Medium",
+      "verification_status": "Repository gap confirmed. Hosted controls unverified",
+      "phase": 5,
+      "affected_code": "bootstrap/app.php:13-20,35-37; public/.htaccess; config/filesystems.php:41-59; config/logging.php; .github/workflows",
+      "title": "Release, recovery and telemetry controls lack repository evidence",
+      "existing_problematic_code": "Repository supplies /up, default channels, local public storage and quality workflows. No production deployment or restore automation was found.",
+      "root_cause": "Production operating contracts are external or undocumented.",
+      "impact": "TLS, headers, probe fidelity, durable shared media, rollback and incident detection remain release risks.",
+      "recommended_solution": "Verify hosted controls and make the release, rollback and recovery process reproducible.",
+      "proposed_implementation": "Add versioned build artifacts, staged migration and restore runbooks, isolated dependency readiness probes, external TLS/security headers, structured logs with redaction and request IDs, and alerts for failures, queues and DB capacity.",
+      "estimated_effort": "4–8 days",
+      "regression_risks": "Over-strong readiness dependencies can destabilize rollouts. Media migration requires URL compatibility.",
+      "verification_steps": "Demonstrate staged deploy, node replacement with working media, restore against approved RPO/RTO and actionable alert delivery.",
+      "report": "DEVOPS_AUDIT.md#ops-02",
+      "dependencies": "Infrastructure owner, isolated staging and approved RPO/RTO.",
+      "locations": [
+        {
+          "path": "bootstrap/app.php",
+          "lines": "13-20,35-37"
+        },
+        {
+          "path": "public/.htaccess",
+          "lines": null
+        },
+        {
+          "path": "config/filesystems.php",
+          "lines": "41-59"
+        },
+        {
+          "path": "config/logging.php",
+          "lines": null
+        },
+        {
+          "path": ".github/workflows",
+          "lines": null
+        }
+      ],
+      "expected_benefit": "Demonstrable rollout, recovery and incident detection."
+    },
+    {
+      "id": "DEP-01",
+      "category": "Dependencies",
+      "severity": "Medium",
+      "confidence": "High",
+      "verification_status": "Tool verified for connectivity. Advisory status unverified",
+      "phase": 2,
+      "affected_code": "composer.lock; package-lock.json; .github/workflows",
+      "title": "Dependency advisory coverage is unavailable",
+      "existing_problematic_code": "Both npm and Composer audit calls failed to connect to advisory sources; CI has no advisory gate in tracked workflows.",
+      "root_cause": "Supply-chain checks rely on unmanaged registry access and lack a policy in CI.",
+      "impact": "Advisory status, abandonment and upgrade urgency remain unknown.",
+      "recommended_solution": "Run the full advisory tools on a registry-connected trusted runner and verify against lock and deployed versions.",
+      "proposed_implementation": "Add Composer and npm audits plus license/SBOM review in CI. Retain reports and document owned, time-bounded exceptions.",
+      "estimated_effort": "1–2 days",
+      "regression_risks": "Registry outages and noisy reports can block deployment if uncontrolled.",
+      "verification_steps": "Publish both scan outputs, reconcile installed/deployed versions and triage all actionable reports.",
+      "report": "DEVOPS_AUDIT.md#dep-01",
+      "dependencies": "Connected advisory runner and release artifact metadata.",
+      "locations": [
+        {
+          "path": "composer.lock",
+          "lines": null
+        },
+        {
+          "path": "package-lock.json",
+          "lines": null
+        },
+        {
+          "path": ".github/workflows",
+          "lines": null
+        }
+      ],
+      "expected_benefit": "Visible and actionable advisory status."
+    },
+    {
+      "id": "DEP-02",
+      "category": "Dependencies",
+      "severity": "Medium",
+      "confidence": "High",
+      "verification_status": "Configuration confirmed. License status unverified",
+      "phase": 4,
+      "affected_code": "resources/js/components/article-summary-editor.tsx:22; resources/js/components/rich-text-editor-client.tsx:169; resources/js/components/rich-text-editor.tsx:209; composer.json:10",
+      "title": "CKEditor distribution basis requires confirmation",
+      "existing_problematic_code": "The frontend sets licenseKey to GPL in three editors. The starter Composer manifest declares MIT.",
+      "root_cause": "The deployed application license basis is absent from reviewed repository documentation.",
+      "impact": "Release distribution may need a documented GPL-compliant or commercial license basis.",
+      "recommended_solution": "Confirm licensing with the owner before distribution and keep the editor feature set intact.",
+      "proposed_implementation": "Record the approved licensing basis and centralize the editor licensing option with an environment-specific authorized value where applicable.",
+      "estimated_effort": "0.5–2 days plus owner review",
+      "regression_risks": "A mismatched key or distribution can disable authoring.",
+      "verification_steps": "Confirm the license basis and exercise all editor entry points in the release build.",
+      "report": "CODE_QUALITY_REPORT.md#dep-02",
+      "dependencies": "Application distribution and license owner.",
+      "locations": [
+        {
+          "path": "resources/js/components/article-summary-editor.tsx",
+          "lines": "22"
+        },
+        {
+          "path": "resources/js/components/rich-text-editor-client.tsx",
+          "lines": "169"
+        },
+        {
+          "path": "resources/js/components/rich-text-editor.tsx",
+          "lines": "209"
+        },
+        {
+          "path": "composer.json",
+          "lines": "10"
+        }
+      ],
+      "expected_benefit": "Documented release license basis."
+    },
+    {
+      "id": "DEBT-01",
+      "category": "Maintainability",
+      "severity": "Low",
+      "confidence": "High",
+      "verification_status": "Static confirmed",
+      "phase": 4,
+      "affected_code": "database/migrations/2026_12_06_000001_add_excerpt_html_to_articles_table.php:12; app/Http/Controllers/ArticleController.php:570-585; resources/js/pages/articles/Create.tsx:114",
+      "title": "Rich excerpt schema is disconnected from article workflow",
+      "existing_problematic_code": "excerpt_html is added by migration. Repository search found no reader or writer beyond the migration.",
+      "root_cause": "The schema arrived ahead of an end-to-end feature contract.",
+      "impact": "The extra field offers no current behavior and can lead to divergent excerpt handling if later wired inconsistently.",
+      "recommended_solution": "Confirm article summary requirements before adding write or render paths.",
+      "proposed_implementation": "If required, keep excerpt as plain text for snippets while sanitizing and storing excerpt_html for explicitly approved display. If abandoned, retire it in a forward migration after checking deployments.",
+      "estimated_effort": "1–2 days",
+      "regression_risks": "Existing excerpts and search cards must retain identical text behavior.",
+      "verification_steps": "Check create, edit and display with existing rows and new summaries, and verify downgrade behavior in fixtures.",
+      "report": "CODE_QUALITY_REPORT.md#debt-01",
+      "dependencies": "Editorial decision on formatted excerpts.",
+      "locations": [
+        {
+          "path": "database/migrations/2026_12_06_000001_add_excerpt_html_to_articles_table.php",
+          "lines": "12"
+        },
+        {
+          "path": "app/Http/Controllers/ArticleController.php",
+          "lines": "570-585"
+        },
+        {
+          "path": "resources/js/pages/articles/Create.tsx",
+          "lines": "114"
+        }
+      ],
+      "expected_benefit": "Consistent article excerpt contract."
+    },
+    {
+      "id": "DEBT-02",
+      "category": "Maintainability",
+      "severity": "Medium",
+      "confidence": "High",
+      "verification_status": "Tool verified",
+      "phase": 4,
+      "affected_code": "database/seeders/CategorySeeder.php:142",
+      "title": "Category fixture seeder does not parse",
+      "existing_problematic_code": "The source contains a malformed block on line 142. php -l reports an unmatched closing brace.",
+      "root_cause": "The seeder source is corrupted and the default seeder does not exercise it.",
+      "impact": "Explicit category fixture seeding fails before any seeder code can run.",
+      "recommended_solution": "Restore the intended fixture from reviewed history or retire the obsolete seeder after confirming usage.",
+      "proposed_implementation": "Recover the category definitions into a valid PHP class using the current Category model. Use stable slugs and idempotent relationships if repeated fixture runs are supported.",
+      "estimated_effort": "0.5–1 day",
+      "regression_risks": "Restored fixture slugs and hierarchy may overlap with other sample seeders.",
+      "verification_steps": "Require php -l and run the fixture seeder twice against an isolated disposable database if it is retained.",
+      "dependencies": "Confirm which sample category dataset is supported.",
+      "expected_benefit": "Repeatable and valid category fixtures.",
+      "report": "CODE_QUALITY_REPORT.md#debt-02",
+      "locations": [
+        {
+          "path": "database/seeders/CategorySeeder.php",
+          "lines": "142"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "php_tests": {
+      "status": "blocked_before_execution",
+      "php_version": "8.2.36",
+      "required_php": "8.4",
+      "tests_run": 0
+    },
+    "typecheck": {
+      "status": "failed",
+      "exit_code": 2,
+      "diagnostics": 17
+    },
+    "eslint": {
+      "status": "failed",
+      "exit_code": 1,
+      "errors": 787,
+      "warnings": 10
+    },
+    "php_lint": {
+      "status": "failed",
+      "checked": 130,
+      "passed": 129,
+      "failed": 1
+    },
+    "advisories": {
+      "status": "unverified_registry_connection_failure"
+    },
+    "sqlite": {
+      "status": "read_only_schema_and_planner_checks_completed",
+      "production_benchmark": false
+    }
+  }
+}

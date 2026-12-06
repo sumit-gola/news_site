@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Role;
 use App\Models\User;
 
 test('guests are redirected to the login page', function () {
@@ -7,10 +8,25 @@ test('guests are redirected to the login page', function () {
     $response->assertRedirect(route('login'));
 });
 
-test('authenticated users can visit the dashboard', function () {
+test('the dashboard directs non-admin accounts to their landing page', function (?string $role, string $destination) {
     $user = User::factory()->create();
+
+    if ($role !== null) {
+        $user->roles()->attach(Role::create(['name' => $role, 'display_name' => ucfirst($role)]));
+    }
+
     $this->actingAs($user);
 
-    $response = $this->get(route('dashboard'));
-    $response->assertOk();
+    $this->get(route('dashboard'))->assertRedirect(route($destination));
+})->with([
+    'reader' => [null, 'home'],
+    'manager' => ['manager', 'manager.dashboard'],
+    'reporter' => ['reporter', 'reporter.dashboard'],
+]);
+
+test('admins can visit the editorial dashboard', function () {
+    $user = User::factory()->create();
+    $user->roles()->attach(Role::create(['name' => 'admin', 'display_name' => 'Admin']));
+
+    $this->actingAs($user)->get(route('dashboard'))->assertOk();
 });
