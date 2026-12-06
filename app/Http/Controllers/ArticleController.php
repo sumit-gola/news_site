@@ -33,15 +33,6 @@ class ArticleController extends Controller
         $query = Article::query();
 
         // Role-based filtering
-        if ($user->isReporter()) {
-            // Reporters see only their own articles
-            $query->where('user_id', $user->id);
-        } elseif ($user->isManager()) {
-            // Managers see articles pending approval and published
-            $query->whereIn('status', ['pending', 'published', 'rejected']);
-        }
-        // Admins see all articles (no filter)
-
         $this->applyListingFilters($query, $request);
 
         $summary = $this->listingSummary($query);
@@ -59,7 +50,7 @@ class ArticleController extends Controller
             'filters'    => $request->only(['search', 'status', 'author_id', 'category_id', 'tag_id']),
             'statuses'   => ['draft', 'pending', 'published', 'rejected'],
             'summary'    => $summary,
-            'authors'    => User::role('reporter')->orderBy('name')->get(['id', 'name']),
+            'authors'    => User::whereHas('articles')->orderBy('name')->get(['id', 'name']),
             'categories' => Category::active()->with('children')->orderBy('order')->get(),
             'tags'       => Tag::orderBy('name')->get(['id', 'name', 'slug']),
         ]);
@@ -122,7 +113,6 @@ class ArticleController extends Controller
 
         return Inertia::render('articles/Create', [
             'article'    => null,
-            'authors'    => User::role('reporter')->get(['id', 'name', 'email']),
             'categories' => Category::active()->whereNull('parent_id')->with('children.children')->orderBy('order')->get(),
             'tags'       => Tag::orderBy('name')->get(['id', 'name', 'slug']),
             'languages'  => ['en' => 'English', 'hi' => 'हिंदी'],
@@ -250,7 +240,6 @@ class ArticleController extends Controller
 
         return Inertia::render('articles/Edit', [
             'article'    => $article->load(['meta', 'categories', 'tags']),
-            'authors'    => User::role('reporter')->get(['id', 'name', 'email']),
             'categories' => Category::active()->whereNull('parent_id')->with('children.children')->orderBy('order')->get(),
             'tags'       => Tag::orderBy('name')->get(['id', 'name', 'slug']),
             'languages'  => ['en' => 'English', 'hi' => 'हिंदी'],
@@ -312,7 +301,7 @@ class ArticleController extends Controller
     }
 
     /**
-     * Submit article for approval (Reporter → Pending).
+     * Submit an article for approval.
      */
     public function submit(Article $article)
     {
@@ -334,7 +323,7 @@ class ArticleController extends Controller
     }
 
     /**
-     * Approve an article (Manager/Admin → Published).
+     * Approve a pending article.
      */
     public function approve(Request $request, Article $article)
     {
@@ -359,7 +348,7 @@ class ArticleController extends Controller
     }
 
     /**
-     * Reject an article (Manager/Admin).
+     * Reject a pending article.
      */
     public function reject(Article $article)
     {

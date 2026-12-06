@@ -47,7 +47,6 @@ class PublicController extends Controller
             'categories'    => Category::active()->whereNull('parent_id')->orderBy('order')->get(['id', 'name', 'slug', 'color']),
             'tags'          => Tag::orderBy('name')->limit(30)->get(['id', 'name', 'slug']),
             'authors'       => User::query()
-                ->whereHas('roles', fn ($q) => $q->where('name', 'reporter'))
                 ->whereHas('articles', fn ($q) => $q->where('status', 'published'))
                 ->orderBy('name')
                 ->get(['id', 'name'])

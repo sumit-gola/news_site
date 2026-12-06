@@ -8,31 +8,16 @@ use App\Models\User;
 /**
  * ArticlePolicy — enforces granular authorization for article operations.
  *
- * Operations are controlled by roles:
- * - Reporter: create, edit own, submit for approval, view own
- * - Manager: view pending/published, approve/reject, view all
- * - Admin: full control (bypassed in before())
+ * Article management is restricted to admins.
  */
 class ArticlePolicy
 {
-    /**
-     * Admins bypass all policy checks.
-     */
-    public function before(User $user): ?bool
-    {
-        if ($user->isAdmin()) {
-            return true;
-        }
-
-        return null; // fall through to methods
-    }
-
     /**
      * Determine if user can view the article index.
      */
     public function viewAny(User $user): bool
     {
-        return $user->hasRole(['reporter', 'manager']);
+        return $user->isAdmin();
     }
 
     /**
@@ -40,17 +25,7 @@ class ArticlePolicy
      */
     public function view(User $user, Article $article): bool
     {
-        // Reporters see their own articles + published
-        if ($user->isReporter()) {
-            return $article->user_id === $user->id || $article->isPublished();
-        }
-
-        // Managers see pending, published, and rejected
-        if ($user->isManager()) {
-            return in_array($article->status, ['pending', 'published', 'rejected']);
-        }
-
-        return false;
+        return $user->isAdmin();
     }
 
     /**
@@ -58,7 +33,7 @@ class ArticlePolicy
      */
     public function create(User $user): bool
     {
-        return $user->hasRole(['reporter', 'manager']);
+        return $user->isAdmin();
     }
 
     /**
@@ -66,17 +41,7 @@ class ArticlePolicy
      */
     public function update(User $user, Article $article): bool
     {
-        // Reporters can only edit their own draft/rejected articles
-        if ($user->isReporter()) {
-            return $article->user_id === $user->id && in_array($article->status, ['draft', 'rejected']);
-        }
-
-        // Managers can edit any non-published article
-        if ($user->isManager()) {
-            return !$article->isPublished();
-        }
-
-        return false;
+        return $user->isAdmin();
     }
 
     /**
@@ -84,17 +49,7 @@ class ArticlePolicy
      */
     public function delete(User $user, Article $article): bool
     {
-        // Reporters can only delete their own draft articles
-        if ($user->isReporter()) {
-            return $article->user_id === $user->id && $article->isDraft();
-        }
-
-        // Managers can delete non-published articles
-        if ($user->isManager()) {
-            return !$article->isPublished();
-        }
-
-        return false;
+        return $user->isAdmin();
     }
 
     /**
@@ -102,7 +57,7 @@ class ArticlePolicy
      */
     public function submitForApproval(User $user, Article $article): bool
     {
-        return $user->isReporter() && $article->user_id === $user->id && $article->isDraft();
+        return $user->isAdmin();
     }
 
     /**
@@ -110,7 +65,7 @@ class ArticlePolicy
      */
     public function approve(User $user, Article $article): bool
     {
-        return $user->isManager() && $article->isPending();
+        return $user->isAdmin();
     }
 
     /**
@@ -118,7 +73,7 @@ class ArticlePolicy
      */
     public function reject(User $user, Article $article): bool
     {
-        return $user->isManager() && $article->isPending();
+        return $user->isAdmin();
     }
 
     /**

@@ -20,7 +20,9 @@ class UserController extends Controller
      */
     public function index(Request $request): Response
     {
-        $query = User::with('roles')
+        $query = User::with([
+            'roles' => fn ($roles) => $roles->whereNotIn('roles.name', Role::RETIRED_NAMES),
+        ])
             ->when($request->search, fn ($q) => $q->where(function ($q) use ($request) {
                 $q->where('name', 'like', "%{$request->search}%")
                   ->orWhere('email', 'like', "%{$request->search}%");
@@ -31,7 +33,7 @@ class UserController extends Controller
 
         return Inertia::render('admin/users/index', [
             'users'   => $query->paginate(10)->withQueryString(),
-            'roles'   => Role::all(),
+            'roles'   => Role::whereNotIn('name', Role::RETIRED_NAMES)->get(),
             'filters' => $request->only(['search', 'role', 'status']),
         ]);
     }
@@ -45,7 +47,7 @@ class UserController extends Controller
             'name'     => ['required', 'string', 'max:255'],
             'email'    => ['required', 'email', 'max:255', 'unique:users'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
-            'role'     => ['required', 'string', 'exists:roles,name'],
+            'role'     => ['required', 'string', 'exists:roles,name', Rule::notIn(Role::RETIRED_NAMES)],
             'status'   => ['required', Rule::in(['active', 'inactive'])],
         ]);
 
@@ -76,7 +78,7 @@ class UserController extends Controller
             'name'     => ['required', 'string', 'max:255'],
             'email'    => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
-            'role'     => ['required', 'string', 'exists:roles,name'],
+            'role'     => ['required', 'string', 'exists:roles,name', Rule::notIn(Role::RETIRED_NAMES)],
             'status'   => ['required', Rule::in(['active', 'inactive'])],
         ]);
 

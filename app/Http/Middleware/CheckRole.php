@@ -13,7 +13,6 @@ class CheckRole
      *
      * Usage in routes:
      *   ->middleware('role:admin')
-     *   ->middleware('role:admin,manager')   // user must have any of these roles
      */
     public function handle(Request $request, Closure $next, string ...$roles): Response
     {

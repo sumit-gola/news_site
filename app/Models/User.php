@@ -67,7 +67,9 @@ class User extends Authenticatable
      */
     public function assignRole(string|array $roles): void
     {
-        $roleIds = Role::whereIn('name', (array) $roles)->pluck('id');
+        $roleIds = Role::whereIn('name', (array) $roles)
+            ->whereNotIn('name', Role::RETIRED_NAMES)
+            ->pluck('id');
         $this->roles()->syncWithoutDetaching($roleIds);
     }
 
@@ -87,7 +89,9 @@ class User extends Authenticatable
      */
     public function syncRoles(array $roleNames): void
     {
-        $roleIds = Role::whereIn('name', $roleNames)->pluck('id');
+        $roleIds = Role::whereIn('name', $roleNames)
+            ->whereNotIn('name', Role::RETIRED_NAMES)
+            ->pluck('id');
         $this->roles()->sync($roleIds);
     }
 
@@ -97,7 +101,8 @@ class User extends Authenticatable
     public function hasRole(string|array $roles): bool
     {
         $this->loadMissing('roles');
-        return $this->roles->whereIn('name', (array) $roles)->isNotEmpty();
+        return $this->roles->whereNotIn('name', Role::RETIRED_NAMES)
+            ->whereIn('name', (array) $roles)->isNotEmpty();
     }
 
     /**
@@ -114,7 +119,7 @@ class User extends Authenticatable
         // Via roles
         $this->loadMissing('roles.permissions');
         foreach ($this->roles as $role) {
-            if ($role->permissions->contains('name', $permission)) {
+            if (! in_array($role->name, Role::RETIRED_NAMES, true) && $role->permissions->contains('name', $permission)) {
                 return true;
             }
         }
@@ -140,27 +145,11 @@ class User extends Authenticatable
     }
 
     /**
-     * Check if user is a manager.
-     */
-    public function isManager(): bool
-    {
-        return $this->hasRole('manager');
-    }
-
-    /**
      * Scope a query to users with the given role.
      */
     public function scopeRole(Builder $query, string $roleName)
     {
         return $query->whereHas('roles', fn ($q) => $q->where('name', $roleName));
-    }
-
-    /**
-     * Check if user is a reporter.
-     */
-    public function isReporter(): bool
-    {
-        return $this->hasRole('reporter');
     }
 
     /**

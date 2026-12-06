@@ -152,7 +152,7 @@ export default function EditArticle({ article, categories, tags, languages = { e
 
 
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: 'Dashboard', href: '/reporter/dashboard' },
+        { title: 'Dashboard', href: '/dashboard' },
         { title: 'Articles',  href: '/articles' },
         { title: article.title.slice(0, 30) + (article.title.length > 30 ? '…' : ''), href: `/articles/${article.id}/edit` },
     ];

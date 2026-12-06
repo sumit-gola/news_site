@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Role;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -330,7 +331,8 @@ class SqliteImportSeeder extends Seeder
         DB::table('roles')->truncate();
 
         // Roles
-        $roles = $src->table('roles')->get();
+        $roles = $src->table('roles')->whereNotIn('name', Role::RETIRED_NAMES)->get();
+        $roleIds = $roles->pluck('id');
         foreach ($roles as $row) {
             DB::table('roles')->insert([
                 'id'           => $row->id,
@@ -357,7 +359,7 @@ class SqliteImportSeeder extends Seeder
         }
 
         // Role has permissions
-        $rhp = $src->table('role_has_permissions')->get();
+        $rhp = $src->table('role_has_permissions')->whereIn('role_id', $roleIds)->get();
         foreach ($rhp as $row) {
             DB::table('role_has_permissions')->insert([
                 'role_id'       => $row->role_id,
@@ -366,7 +368,7 @@ class SqliteImportSeeder extends Seeder
         }
 
         // Model has roles
-        $mhr = $src->table('model_has_roles')->get();
+        $mhr = $src->table('model_has_roles')->whereIn('role_id', $roleIds)->get();
         foreach ($mhr as $row) {
             DB::table('model_has_roles')->insert([
                 'role_id'    => $row->role_id,

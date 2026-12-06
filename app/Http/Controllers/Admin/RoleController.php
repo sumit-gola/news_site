@@ -7,6 +7,7 @@ use App\Models\Permission;
 use App\Models\Role;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -18,7 +19,8 @@ class RoleController extends Controller
     public function index(): Response
     {
         return Inertia::render('admin/roles/index', [
-            'roles'       => Role::with('permissions')->withCount('users')->get(),
+            'roles'       => Role::whereNotIn('name', Role::RETIRED_NAMES)
+                ->with('permissions')->withCount('users')->get(),
             'permissions' => Permission::grouped(),
         ]);
     }
@@ -29,7 +31,7 @@ class RoleController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'name'         => ['required', 'string', 'max:50', 'unique:roles', 'regex:/^[a-z_]+$/'],
+            'name'         => ['required', 'string', 'max:50', 'unique:roles', 'regex:/^[a-z_]+$/', Rule::notIn(Role::RETIRED_NAMES)],
             'display_name' => ['required', 'string', 'max:100'],
             'description'  => ['nullable', 'string', 'max:255'],
             'color'        => ['required', 'string', 'in:red,blue,green,yellow,purple,gray,orange'],
@@ -80,7 +82,7 @@ class RoleController extends Controller
      */
     public function destroy(Role $role): RedirectResponse
     {
-        if (in_array($role->name, ['admin', 'manager', 'reporter'])) {
+        if ($role->name === 'admin') {
             return back()->with('error', 'Cannot delete system roles.');
         }
 

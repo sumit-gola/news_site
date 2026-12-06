@@ -33,7 +33,7 @@ type Props = {
 };
 
 const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Dashboard', href: '/reporter/dashboard' },
+    { title: 'Dashboard', href: '/dashboard' },
     { title: 'Articles', href: '/articles' },
     { title: 'New Article', href: '/articles/create' },
 ];

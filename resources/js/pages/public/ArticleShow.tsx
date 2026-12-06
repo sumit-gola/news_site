@@ -271,7 +271,7 @@ export default function ArticleShow({ article, related, trending, comments, comm
                                 <div>
                                     <p className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">Written by</p>
                                     <p className="mt-0.5 font-bold text-gray-900 dark:text-white">{article.author.name}</p>
-                                    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Staff Reporter</p>
+                                    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Author</p>
                                     {article.author_slug && (
                                         <Link href={`/author/${article.author_slug}`} className="mt-2 inline-block text-xs font-semibold text-red-600 hover:underline dark:text-red-400">
                                             View Author Page

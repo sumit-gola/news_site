@@ -10,7 +10,6 @@ import {
     List,
     MessageSquare,
     Newspaper,
-    PenSquare,
     Settings,
     Shield,
     Trash2,
@@ -62,8 +61,6 @@ export function AppSidebar() {
     const pendingCommentsCount = comments?.pendingCount ?? 0;
 
     const isAdmin    = roles.includes('admin');
-    const isManager  = roles.includes('manager');
-    const isReporter = roles.includes('reporter');
 
     const { url } = usePage();
 
@@ -115,21 +112,6 @@ export function AppSidebar() {
                     </>
                 )}
 
-                {/* ── Manager Section ────────────────────────── */}
-                {(isAdmin || isManager) && (
-                    <>
-                        <div className="my-2 h-px bg-gradient-to-r from-transparent via-blue-200 to-transparent dark:via-blue-800/40" />
-                        <ManagerNav />
-                    </>
-                )}
-
-                {/* ── Reporter Section ───────────────────────── */}
-                {(isAdmin || isManager || isReporter) && (
-                    <>
-                        <div className="my-2 h-px bg-gradient-to-r from-transparent via-emerald-200 to-transparent dark:via-emerald-800/40" />
-                        <ReporterNav />
-                    </>
-                )}
             </SidebarContent>
 
             {/* ── Footer ─────────────────────────────────────── */}
@@ -265,101 +247,6 @@ function AdminNav({ pendingCommentsCount }: { pendingCommentsCount: number }) {
                         </CollapsibleContent>
                     </SidebarMenuItem>
                 </Collapsible>
-            </SidebarMenu>
-        </SidebarGroup>
-    );
-}
-
-/* ── Manager Nav ────────────────────────────────────────────── */
-function ManagerNav() {
-    const { url } = usePage();
-
-    const items = [
-        { title: 'Manager Dashboard', href: '/manager/dashboard', icon: LayoutGrid },
-        { title: 'Articles',          href: '/articles',          icon: Newspaper  },
-        { title: 'Pages',             href: '/pages',             icon: FileText   },
-        { title: 'Categories',        href: '/categories',        icon: BookOpen   },
-    ];
-
-    const activeCls = 'group/item h-9 gap-3 rounded-lg px-3 transition-all duration-150 ' +
-        'hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-blue-400 ' +
-        'data-[active=true]:bg-gradient-to-r data-[active=true]:from-blue-500 data-[active=true]:to-cyan-600 ' +
-        'data-[active=true]:text-white data-[active=true]:font-semibold data-[active=true]:shadow-md data-[active=true]:shadow-blue-200/60 ' +
-        'dark:data-[active=true]:shadow-blue-900/40';
-
-    return (
-        <SidebarGroup className="py-1">
-            <SidebarGroupLabel className="mb-1 px-0">
-                <SectionHeader
-                    label="Manager"
-                    icon={Shield}
-                    gradient="bg-gradient-to-r from-blue-50 to-cyan-50 dark:from-blue-950/30 dark:to-cyan-950/30"
-                    textColor="text-blue-600 dark:text-blue-400"
-                />
-            </SidebarGroupLabel>
-            <SidebarMenu className="gap-0.5">
-                {items.map((item) => (
-                    <SidebarMenuItem key={item.title}>
-                        <SidebarMenuButton
-                            asChild
-                            isActive={url.startsWith(item.href)}
-                            tooltip={{ children: item.title }}
-                            className={activeCls}
-                        >
-                            <Link href={item.href} prefetch>
-                                <item.icon className="size-4 shrink-0" />
-                                <span className="text-sm">{item.title}</span>
-                            </Link>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                ))}
-            </SidebarMenu>
-        </SidebarGroup>
-    );
-}
-
-/* ── Reporter Nav ───────────────────────────────────────────── */
-function ReporterNav() {
-    const { url } = usePage();
-
-    const items = [
-        { title: 'Reporter Dashboard', href: '/reporter/dashboard', icon: LayoutGrid },
-        { title: 'My Articles',        href: '/articles',           icon: Newspaper  },
-        { title: 'New Article',        href: '/articles/create',    icon: PenSquare  },
-    ];
-
-    const activeCls = 'group/item h-9 gap-3 rounded-lg px-3 transition-all duration-150 ' +
-        'hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-400 ' +
-        'data-[active=true]:bg-gradient-to-r data-[active=true]:from-emerald-500 data-[active=true]:to-teal-600 ' +
-        'data-[active=true]:text-white data-[active=true]:font-semibold data-[active=true]:shadow-md data-[active=true]:shadow-emerald-200/60 ' +
-        'dark:data-[active=true]:shadow-emerald-900/40';
-
-    return (
-        <SidebarGroup className="py-1">
-            <SidebarGroupLabel className="mb-1 px-0">
-                <SectionHeader
-                    label="Reporter"
-                    icon={PenSquare}
-                    gradient="bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/30 dark:to-teal-950/30"
-                    textColor="text-emerald-600 dark:text-emerald-400"
-                />
-            </SidebarGroupLabel>
-            <SidebarMenu className="gap-0.5">
-                {items.map((item) => (
-                    <SidebarMenuItem key={item.title}>
-                        <SidebarMenuButton
-                            asChild
-                            isActive={item.href === '/articles/create' ? url === item.href : url.startsWith(item.href)}
-                            tooltip={{ children: item.title }}
-                            className={activeCls}
-                        >
-                            <Link href={item.href} prefetch>
-                                <item.icon className="size-4 shrink-0" />
-                                <span className="text-sm">{item.title}</span>
-                            </Link>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                ))}
             </SidebarMenu>
         </SidebarGroup>
     );

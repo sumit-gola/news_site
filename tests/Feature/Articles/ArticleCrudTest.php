@@ -3,13 +3,13 @@
 namespace Tests\Feature\Articles;
 
 use App\Models\Article;
-use App\Models\ArticleMeta;
 use App\Models\Category;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class ArticleCrudTest extends TestCase
@@ -17,7 +17,6 @@ class ArticleCrudTest extends TestCase
     use RefreshDatabase;
 
     protected User $admin;
-    protected User $reporter;
 
     protected function setUp(): void
     {
@@ -26,16 +25,15 @@ class ArticleCrudTest extends TestCase
         $this->seed(\Database\Seeders\RolesAndPermissionsSeeder::class);
 
         $this->admin    = User::where('email', 'admin@newsportal.com')->first();
-        $this->reporter = User::where('email', 'reporter@newsportal.com')->first();
     }
 
     // ─── Create ───────────────────────────────────────────────────────────────
 
-    public function test_reporter_can_create_article(): void
+    public function test_admin_can_create_article(): void
     {
-        $category = Category::factory()->create(['is_active' => true]);
+        $category = Category::create(['name' => 'News', 'slug' => 'news']);
 
-        $response = $this->actingAs($this->reporter)->post('/articles', [
+        $response = $this->actingAs($this->admin)->post('/articles', [
             'title'       => 'Test Article Title',
             'excerpt'     => 'A short excerpt for the article.',
             'content'     => '<p>The full article content goes here.</p>',
@@ -48,7 +46,7 @@ class ArticleCrudTest extends TestCase
 
     public function test_article_editor_saves_formatted_body_in_articles_content(): void
     {
-        $this->actingAs($this->reporter)->post('/articles', [
+        $this->actingAs($this->admin)->post('/articles', [
             'title' => 'Article editor draft',
             'content' => "## Story heading\n\nA **formatted** paragraph.\n\n![News photo](https://example.com/photo.jpg)",
             'content_format' => 'markdown',
@@ -63,7 +61,7 @@ class ArticleCrudTest extends TestCase
         $this->assertStringContainsString('src="https://example.com/photo.jpg"', $article->content);
         $this->assertStringContainsString('alt="News photo"', $article->content);
 
-        $this->actingAs($this->reporter)->postJson("/articles/{$article->id}/preview", [
+        $this->actingAs($this->admin)->postJson("/articles/{$article->id}/preview", [
             'content' => $article->content . '<p>Unsaved preview text.</p><script>alert(1)</script>',
         ])->assertOk()->assertJsonPath('html', fn (string $html) =>
             str_contains($html, '<strong>formatted</strong>')
@@ -73,7 +71,7 @@ class ArticleCrudTest extends TestCase
         $this->assertStringNotContainsString('Unsaved preview text.', $article->fresh()->content);
 
         $disk = Storage::fake('public');
-        $this->actingAs($this->reporter)->post("/articles/{$article->id}", [
+        $this->actingAs($this->admin)->post("/articles/{$article->id}", [
             '_method' => 'PUT',
             'title' => $article->title,
             'content' => $article->content . <<<'HTML'
@@ -110,11 +108,11 @@ class ArticleCrudTest extends TestCase
 
     // ─── Update ───────────────────────────────────────────────────────────────
 
-    public function test_reporter_can_edit_own_draft(): void
+    public function test_admin_can_edit_own_draft(): void
     {
-        $article = Article::factory()->draft()->create(['user_id' => $this->reporter->id]);
+        $article = $this->createArticle(['user_id' => $this->admin->id]);
 
-        $response = $this->actingAs($this->reporter)->put("/articles/{$article->id}", [
+        $response = $this->actingAs($this->admin)->put("/articles/{$article->id}", [
             'title'   => 'Updated Title',
             'excerpt' => 'Updated excerpt.',
             'content' => '<p>Updated content.</p>',
@@ -124,20 +122,32 @@ class ArticleCrudTest extends TestCase
         $this->assertDatabaseHas('articles', ['id' => $article->id, 'title' => 'Updated Title']);
     }
 
-    public function test_reporter_cannot_edit_other_reporters_article(): void
+    public function test_retired_roles_cannot_manage_editorial_content(): void
     {
-        $otherArticle = Article::factory()->draft()->create();
+        foreach (Role::RETIRED_NAMES as $roleName) {
+            $user = User::factory()->create();
+            $user->roles()->attach(Role::create(['name' => $roleName, 'display_name' => ucfirst($roleName)]));
+            $article = $this->createArticle(['user_id' => $user->id]);
 
-        $this->actingAs($this->reporter)
-            ->put("/articles/{$otherArticle->id}", ['title' => 'Hacked'])
-            ->assertForbidden();
+            $this->actingAs($user)->get('/articles')->assertForbidden();
+            $this->post('/articles')->assertForbidden();
+            $this->put("/articles/{$article->id}", [])->assertForbidden();
+            $this->delete("/articles/{$article->id}")->assertForbidden();
+            $this->post("/articles/{$article->id}/submit")->assertForbidden();
+            $this->post("/admin/articles/{$article->id}/publish")->assertForbidden();
+            $this->get('/categories')->assertForbidden();
+            $this->get('/pages')->assertForbidden();
+            $this->get('/api/media')->assertForbidden();
+            $this->post('/editor/images/upload')->assertForbidden();
+            $this->assertDatabaseHas('articles', ['id' => $article->id, 'user_id' => $user->id, 'status' => 'draft']);
+        }
     }
 
     // ─── Delete ───────────────────────────────────────────────────────────────
 
     public function test_admin_can_delete_any_article(): void
     {
-        $article = Article::factory()->create();
+        $article = $this->createArticle();
 
         $this->actingAs($this->admin)
             ->delete("/articles/{$article->id}")
@@ -146,27 +156,15 @@ class ArticleCrudTest extends TestCase
         $this->assertSoftDeleted('articles', ['id' => $article->id]);
     }
 
-    public function test_reporter_cannot_delete_published_article(): void
-    {
-        $article = Article::factory()->create([
-            'user_id' => $this->reporter->id,
-            'status'  => 'published',
-        ]);
-
-        $this->actingAs($this->reporter)
-            ->delete("/articles/{$article->id}")
-            ->assertForbidden();
-    }
-
     // ─── Workflow ─────────────────────────────────────────────────────────────
 
-    public function test_reporter_can_submit_draft_for_approval(): void
+    public function test_admin_can_submit_draft_for_approval(): void
     {
-        $category = Category::factory()->create(['is_active' => true]);
-        $article  = Article::factory()->draft()->create(['user_id' => $this->reporter->id]);
+        $category = Category::create(['name' => 'News', 'slug' => 'news']);
+        $article  = $this->createArticle(['user_id' => $this->admin->id]);
         $article->categories()->attach($category->id);
 
-        $this->actingAs($this->reporter)
+        $this->actingAs($this->admin)
             ->post("/articles/{$article->id}/submit")
             ->assertRedirect();
 
@@ -175,7 +173,7 @@ class ArticleCrudTest extends TestCase
 
     public function test_admin_can_publish_article(): void
     {
-        $article = Article::factory()->pending()->create();
+        $article = $this->createArticle(['status' => 'pending']);
 
         $this->actingAs($this->admin)
             ->post("/admin/articles/{$article->id}/publish")
@@ -184,12 +182,14 @@ class ArticleCrudTest extends TestCase
         $this->assertDatabaseHas('articles', ['id' => $article->id, 'status' => 'published']);
     }
 
-    public function test_reporter_cannot_publish_article(): void
+    private function createArticle(array $attributes = []): Article
     {
-        $article = Article::factory()->pending()->create(['user_id' => $this->reporter->id]);
-
-        $this->actingAs($this->reporter)
-            ->post("/admin/articles/{$article->id}/publish")
-            ->assertForbidden();
+        return Article::create(array_replace([
+            'user_id' => $this->admin->id,
+            'title' => 'Test article',
+            'slug' => (string) Str::uuid(),
+            'content' => '<p>Test article body.</p>',
+            'status' => 'draft',
+        ], $attributes));
     }
 }

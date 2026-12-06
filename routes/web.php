@@ -23,14 +23,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         $user = request()->user();
 
         if (! $user->isAdmin()) {
-            if ($user->isManager()) {
-                return redirect()->route('manager.dashboard');
-            }
-
-            if ($user->isReporter()) {
-                return redirect()->route('reporter.dashboard');
-            }
-
             return redirect()->route('home');
         }
 
@@ -160,8 +152,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'role:ad
     Route::delete('media/{media}', [MediaController::class, 'destroy'])->name('media.destroy');
 });
 
-// ── Authenticated Routes ──────────────────────────────────────────────────────
-Route::middleware(['auth', 'verified'])->group(function () {
+// Editorial routes
+Route::middleware(['auth', 'verified', 'role:admin'])->group(function () {
 
     // ── Category Management ──
     Route::get('categories', [CategoryController::class, 'index'])->name('categories.index');
@@ -202,35 +194,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('articles/{article}/reject', [ArticleController::class, 'reject'])->name('articles.reject');
 });
 
-// ── Manager Dashboard ─────────────────────────────────────────────────────────
-Route::middleware(['auth', 'verified', 'role:admin,manager'])->group(function () {
-    Route::get('manager/dashboard', function () {
-        return Inertia::render('manager/dashboard', [
-            'stats' => [
-                'total_categories'  => Category::count(),
-                'active_categories' => Category::where('is_active', true)->count(),
-                'pending_articles'  => Article::where('status', 'pending')->count(),
-                'published_articles'=> Article::where('status', 'published')->count(),
-            ],
-        ]);
-    })->name('manager.dashboard');
-});
-
-// ── Reporter Dashboard ────────────────────────────────────────────────────────
-Route::middleware(['auth', 'verified', 'role:admin,manager,reporter'])->group(function () {
-    Route::get('reporter/dashboard', function () {
-        $user = request()->user();
-
-        return Inertia::render('reporter/dashboard', [
-            'stats' => [
-                'total_categories' => Category::where('is_active', true)->count(),
-                'my_drafts'        => Article::where('user_id', $user->id)->where('status', 'draft')->count(),
-                'my_published'     => Article::where('user_id', $user->id)->where('status', 'published')->count(),
-            ],
-        ]);
-    })->name('reporter.dashboard');
-});
-
 require __DIR__.'/settings.php';
 
-Route::middleware(['auth'])->get('/api/media', [ApiMediaController::class, 'index'])->name('api.media.index');
+Route::middleware(['auth', 'verified', 'role:admin'])->get('/api/media', [ApiMediaController::class, 'index'])->name('api.media.index');

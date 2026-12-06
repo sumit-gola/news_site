@@ -20,8 +20,8 @@ test('the dashboard directs non-admin accounts to their landing page', function 
     $this->get(route('dashboard'))->assertRedirect(route($destination));
 })->with([
     'reader' => [null, 'home'],
-    'manager' => ['manager', 'manager.dashboard'],
-    'reporter' => ['reporter', 'reporter.dashboard'],
+    'retired manager' => [Role::RETIRED_NAMES[0], 'home'],
+    'retired reporter' => [Role::RETIRED_NAMES[1], 'home'],
 ]);
 
 test('admins can visit the editorial dashboard', function () {

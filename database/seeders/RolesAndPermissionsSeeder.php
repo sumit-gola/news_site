@@ -60,38 +60,10 @@ class RolesAndPermissionsSeeder extends Seeder
             'color'        => 'red',
         ]);
 
-        $manager = Role::firstOrCreate(['name' => 'manager'], [
-            'display_name' => 'Manager',
-            'description'  => 'Manage reporters and approve content',
-            'color'        => 'blue',
-        ]);
-
-        $reporter = Role::firstOrCreate(['name' => 'reporter'], [
-            'display_name' => 'Reporter',
-            'description'  => 'Create and submit articles',
-            'color'        => 'green',
-        ]);
-
         // ── 3. Assign Permissions to Roles ────────────────────────────────────
 
         // Admin gets everything
         $admin->syncPermissionsByName(Permission::pluck('name')->all());
-
-        // Manager permissions
-        $manager->syncPermissionsByName([
-            'users.view',
-            'articles.view', 'articles.edit', 'articles.approve', 'articles.publish', 'articles.delete',
-            'categories.view', 'categories.create', 'categories.edit',
-            'media.upload', 'media.delete',
-            'analytics.view',
-        ]);
-
-        // Reporter permissions
-        $reporter->syncPermissionsByName([
-            'articles.view', 'articles.create',
-            'categories.view',
-            'media.upload',
-        ]);
 
         // ── 4. Default Users ──────────────────────────────────────────────────
         $adminUser = User::firstOrCreate(['email' => 'admin@newsportal.com'], [
@@ -104,28 +76,6 @@ class RolesAndPermissionsSeeder extends Seeder
             $adminUser->forceFill(['email_verified_at' => now()])->save();
         }
         $adminUser->syncRoles(['admin']);
-
-        $managerUser = User::firstOrCreate(['email' => 'manager@newsportal.com'], [
-            'name'     => 'Manager User',
-            'password' => Hash::make('password'),
-            'status'   => 'active',
-            'email_verified_at' => now(),
-        ]);
-        if (! $managerUser->email_verified_at) {
-            $managerUser->forceFill(['email_verified_at' => now()])->save();
-        }
-        $managerUser->syncRoles(['manager']);
-
-        $reporterUser = User::firstOrCreate(['email' => 'reporter@newsportal.com'], [
-            'name'     => 'Reporter User',
-            'password' => Hash::make('password'),
-            'status'   => 'active',
-            'email_verified_at' => now(),
-        ]);
-        if (! $reporterUser->email_verified_at) {
-            $reporterUser->forceFill(['email_verified_at' => now()])->save();
-        }
-        $reporterUser->syncRoles(['reporter']);
 
         $this->command->info('Roles, permissions and default users seeded successfully.');
     }

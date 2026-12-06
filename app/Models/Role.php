@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Role extends Model
 {
+    public const RETIRED_NAMES = ['manager', 'reporter'];
+
     protected $fillable = ['name', 'display_name', 'description', 'color'];
 
     /**

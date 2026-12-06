@@ -250,7 +250,7 @@ function DeleteRoleDialog({
                         Delete Role
                     </DialogTitle>
                     <DialogDescription>
-                        Delete <strong>{role?.display_name}</strong>? Users with this role will lose it. System roles (Admin, Manager, Reporter) cannot be deleted.
+                        Delete <strong>{role?.display_name}</strong>? Users with this role will lose it. The Admin role is protected.
                     </DialogDescription>
                 </DialogHeader>
                 <DialogFooter>
@@ -355,7 +355,7 @@ export default function RolesIndex({ roles, permissions }: PageProps) {
                                                 <DropdownMenuItem
                                                     className="text-destructive focus:text-destructive"
                                                     onClick={() => setDeleteRole(role)}
-                                                    disabled={['admin','manager','reporter'].includes(role.name)}
+                                                    disabled={role.name === 'admin'}
                                                 >
                                                     <Trash2 className="mr-2 size-4" />
                                                     Delete

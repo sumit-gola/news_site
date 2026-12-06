@@ -32,8 +32,7 @@ class CommentController extends Controller
             abort_unless($parent !== null, 422, 'Invalid parent comment.');
         }
 
-        // Admins/managers get auto-approved; guests and regular users go pending
-        $autoApprove = $user && $user->roles()->whereIn('name', ['admin', 'manager'])->exists();
+        $autoApprove = $user?->isAdmin() ?? false;
 
         Comment::create([
             'article_id'  => $article->id,

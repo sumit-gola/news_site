@@ -6,43 +6,33 @@ use App\Models\Page;
 use App\Models\User;
 
 /**
- * PagePolicy — admins and managers can manage all pages.
- * Admins bypass everything via before().
+ * PagePolicy for admin CMS management.
  */
 class PagePolicy
 {
-    public function before(User $user): ?bool
-    {
-        if ($user->isAdmin()) {
-            return true;
-        }
-
-        return null;
-    }
-
     public function viewAny(User $user): bool
     {
-        return $user->hasRole(['manager', 'admin']);
+        return $user->isAdmin();
     }
 
     public function view(User $user, Page $page): bool
     {
-        return $user->hasRole(['manager', 'admin']);
+        return $user->isAdmin();
     }
 
     public function create(User $user): bool
     {
-        return $user->hasRole(['manager', 'admin']);
+        return $user->isAdmin();
     }
 
     public function update(User $user, Page $page): bool
     {
-        return $user->hasRole(['manager', 'admin']);
+        return $user->isAdmin();
     }
 
     public function delete(User $user, Page $page): bool
     {
-        return $user->hasRole(['manager', 'admin']);
+        return $user->isAdmin();
     }
 
     public function restore(User $user, Page $page): bool
@@ -57,6 +47,6 @@ class PagePolicy
 
     public function duplicate(User $user, Page $page): bool
     {
-        return $user->hasRole(['manager', 'admin']);
+        return $user->isAdmin();
     }
 }
