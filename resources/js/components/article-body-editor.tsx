@@ -63,7 +63,8 @@ export default function ArticleBodyEditor({ value, onChange, error, onUploadingC
         <Card>
             <CardContent className="py-3">
                 <div className="mb-2 flex justify-end">
-                    <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5" disabled={uploading} onClick={() => {
+                    <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5" disabled={uploading} onClick={(event) => {
+                        event.currentTarget.focus();
                         setPreview(null);
                         setShowPreview(!showPreview);
                     }}>

@@ -211,7 +211,7 @@ export default function CreateArticle({ categories, tags, languages = { en: 'Eng
                 <div className="mx-auto grid max-w-[1400px] grid-cols-1 gap-4 p-4 xl:grid-cols-[1fr_300px]">
 
                     {/* ════ LEFT ════ */}
-                    <div className="space-y-3">
+                    <div className="min-w-0 space-y-3">
 
                         {/* Title + Slug */}
                         <div className="space-y-2">

@@ -157,7 +157,7 @@ export default function ArticleShow({ article, related, trending, comments, comm
             <div className="mx-auto max-w-7xl px-4 py-8">
                 <div className="grid gap-10 lg:grid-cols-3">
                     {/* ── Main content ────────────────────────────────────── */}
-                    <article className="lg:col-span-2">
+                    <article className="min-w-0 lg:col-span-2">
                         {/* Breadcrumb */}
                         <div className="mb-4 flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400">
                             <Link href="/" className="transition hover:text-red-600">Home</Link>

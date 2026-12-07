@@ -214,6 +214,11 @@
     height: auto;
     object-fit: fill;
 }
+.ckeditor-shell .ck-content [style*="--article-image-ratio"] img {
+    aspect-ratio: var(--article-image-ratio) !important;
+    height: auto;
+    object-fit: fill;
+}
 .article-content table {
     width: 100%;
     border-collapse: collapse;

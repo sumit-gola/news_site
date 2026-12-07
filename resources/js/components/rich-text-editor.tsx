@@ -1,9 +1,4 @@
 import { CKEditor } from '@ckeditor/ckeditor5-react';
-import { LibraryBig } from 'lucide-react';
-import MediaPickerModal from '@/components/media/MediaPickerModal';
-import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
-import ArticleImageSizeControls from '@/features/articles/ArticleImageSizeControls';
 import {
     AccessibilityHelp,
     Alignment,
@@ -36,6 +31,7 @@ import {
     ImageInsert,
     ImageInsertViaUrl,
     ImageResize,
+    ImageResizeEditing,
     ImageStyle,
     ImageToolbar,
     ImageUpload,
@@ -81,14 +77,63 @@ import {
     TodoList,
     Underline,
     WordCount,
-    type EditorConfig,
 } from 'ckeditor5';
+import type { EditorConfig, EventInfo } from 'ckeditor5';
+import { LibraryBig } from 'lucide-react';
+import * as React from 'react';
+import MediaPickerModal from '@/components/media/MediaPickerModal';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import ArticleImageSizeControls from '@/features/articles/ArticleImageSizeControls';
 
 import 'ckeditor5/ckeditor5.css';
 
-import * as React from 'react';
-
 type WordCountData = { words: number; characters: number };
+
+class ArticleImageRatio extends Plugin {
+    init() {
+        this.editor.conversion.for('upcast').add((dispatcher) => {
+            dispatcher.on('element:img', (_event, data, { writer }) => {
+                const image = data.modelRange?.start.nodeAfter;
+                const ratio = data.viewItem.getStyle('aspect-ratio');
+                const dimensions = typeof ratio === 'string' && ratio.match(/^(\d+)\s*\/\s*(\d+)$/);
+
+                if (!dimensions || !image?.is('element') || !['imageBlock', 'imageInline'].includes(image.name)) {
+                    return;
+                }
+
+                const [, width, height] = dimensions;
+                const naturalWidth = Number(data.viewItem.getAttribute('width'));
+                const naturalHeight = Number(data.viewItem.getAttribute('height'));
+
+                if (!naturalWidth || !naturalHeight || Number(width) * naturalHeight === Number(height) * naturalWidth) {
+                    return;
+                }
+
+                // The natural-size converter consumes this style when the image also has width and height attributes.
+                const markup = image.getAttribute('htmlImgAttributes') as { styles?: Record<string, string> } | undefined;
+                writer.setAttribute('htmlImgAttributes', { ...markup, styles: { ...markup?.styles, 'aspect-ratio': ratio } }, image);
+            }, { priority: 'lowest' });
+        });
+
+        this.editor.conversion.for('editingDowncast').add((dispatcher) => {
+            // CKEditor's natural-size converter can replace the image's inline aspect ratio.
+            // Keep the saved ratio on the widget so it also applies after a reload.
+            for (const imageType of ['imageBlock', 'imageInline']) {
+                dispatcher.on(`attribute:htmlImgAttributes:${imageType}`, (_event, data, { mapper, writer }) => {
+                    const widget = mapper.toViewElement(data.item);
+                    const ratio = data.attributeNewValue?.styles?.['aspect-ratio'];
+
+                    if (widget && typeof ratio === 'string' && /^\d+\s*\/\s*\d+$/.test(ratio)) {
+                        writer.setStyle('--article-image-ratio', ratio, widget);
+                    } else if (widget) {
+                        writer.removeStyle('--article-image-ratio', widget);
+                    }
+                });
+            }
+        });
+    }
+}
 
 class ArticleTableTools extends Plugin {
     static get requires() {
@@ -110,11 +155,16 @@ class ArticleTableTools extends Plugin {
                 const button = new ButtonView(locale);
                 button.set({ label, withText: true, isToggleable: toggle });
                 button.bind('isEnabled').to(command);
-                if (toggle) button.bind('isOn').to(command, 'value', Boolean);
+
+                if (toggle) {
+                    button.bind('isOn').to(command, 'value', Boolean);
+                }
+
                 this.listenTo(button, 'execute', () => {
                     editor.execute(name);
                     editor.editing.view.focus();
                 });
+
                 return button;
             });
         }
@@ -214,7 +264,9 @@ function buildConfig(
 ): EditorConfig {
     return {
         licenseKey: 'GPL',
-        plugins: BASE_PLUGINS,
+        plugins: article
+            ? [...BASE_PLUGINS.map((plugin) => plugin === ImageResize ? ImageResizeEditing : plugin), ArticleImageRatio]
+            : BASE_PLUGINS,
         placeholder,
         menuBar: { isVisible: !article },
         toolbar: {
@@ -359,10 +411,14 @@ function buildConfig(
                 init() {
                     this.editor.plugins.get(FileRepository).createUploadAdapter = (loader) => {
                         const controller = new AbortController();
+
                         return {
                             upload: async () => {
                                 const file = await loader.file;
-                                if (!file) throw new Error('No image was selected.');
+
+                                if (!file) {
+                                    throw new Error('No image was selected.');
+                                }
 
                                 const body = new FormData();
                                 body.append('upload', file);
@@ -377,9 +433,11 @@ function buildConfig(
                                     signal: controller.signal,
                                 });
                                 const result = await response.json().catch(() => null);
+
                                 if (!response.ok || typeof result?.url !== 'string') {
-                                    throw new Error(result?.error?.message ?? 'Could not upload the image.');
+                                    throw new Error(result?.error?.message ?? result?.errors?.upload?.[0] ?? 'Could not upload the image.');
                                 }
+
                                 return { default: result.url };
                             },
                             abort: () => controller.abort(),
@@ -423,11 +481,13 @@ export function RichTextEditor({
             if (pending.hasAny) {
                 setUploadError(null);
             }
+
             onPendingChange(pending.hasAny);
         };
-        const showUploadError = (_event: unknown, data: { message?: unknown }) => {
+        const showUploadError = (event: EventInfo, data: { message?: unknown }) => {
+            event.stop();
             const message = data.message;
-            setUploadError(typeof message === 'string' ? message : 'Could not upload the image.');
+            setUploadError(message instanceof Error ? message.message : typeof message === 'string' ? message : 'Could not upload the image.');
         };
         pending.on('change:hasAny', update);
         notification.on('show:warning:upload', showUploadError);
@@ -496,6 +556,7 @@ export function RichTextEditor({
                             console.error('Article editor failed', error);
                             setEditor(null);
                             setPickerOpen(false);
+
                             if (details.phase === 'initialization' || !details.willEditorRestart) {
                                 setEditorStatus('failed');
                             } else {

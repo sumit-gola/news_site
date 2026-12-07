@@ -34,12 +34,20 @@ class HtmlSanitizer
         if (static::$instance === null) {
             $config = HTMLPurifier_Config::createDefault();
 
-            // Cache directory (writable at runtime)
+            // Continue sanitizing when the definition cache is unavailable.
             $cacheDir = storage_path('app/htmlpurifier');
-            if (!is_dir($cacheDir)) {
-                mkdir($cacheDir, 0755, true);
+            if (!is_dir($cacheDir) && !@mkdir($cacheDir, 0755, true) && !is_dir($cacheDir)) {
+                $config->set('Cache.DefinitionImpl', null);
+            } else {
+                $config->set('Cache.SerializerPath', $cacheDir);
+                foreach (['CSS', 'HTML', 'URI'] as $definition) {
+                    $directory = $cacheDir . DIRECTORY_SEPARATOR . $definition;
+                    if (!is_writable(is_dir($directory) ? $directory : $cacheDir)) {
+                        $config->set('Cache.DefinitionImpl', null);
+                        break;
+                    }
+                }
             }
-            $config->set('Cache.SerializerPath', $cacheDir);
 
             // Register custom HTML5 elements not bundled in default definitions.
             $config->set('HTML.DefinitionID', 'newsportal-html5');
