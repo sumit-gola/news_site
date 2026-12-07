@@ -39,11 +39,10 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 export default function CreateArticle({ categories, tags, languages = { en: 'English', hi: 'हिंदी' } }: Props) {
-    const { data, setData, post, processing, errors } = useForm<ArticleFormData & { content_format: 'markdown' }>({
+    const { data, setData, post, processing, errors } = useForm<ArticleFormData>({
         title: '',
         slug: '',
         content: '',
-        content_format: 'markdown',
         thumbnail: null,
         featured_image: '',
         use_thumbnail_as_featured: false,

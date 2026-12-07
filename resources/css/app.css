@@ -202,6 +202,18 @@
     border-radius: 0.75rem;
     margin: 1.5rem 0;
 }
+.article-content figure.image {
+    max-width: 100%;
+    margin-inline: auto;
+}
+.article-content figure.image_resized img {
+    width: 100%;
+}
+.article-content img[style*="aspect-ratio"],
+.ckeditor-shell .ck-content img[style*="aspect-ratio"] {
+    height: auto;
+    object-fit: fill;
+}
 .article-content table {
     width: 100%;
     border-collapse: collapse;

@@ -101,6 +101,45 @@ class ArticleCrudTest extends TestCase
         $this->assertStringNotContainsString('position:fixed', $article->content);
     }
 
+    public function test_visual_article_image_dimensions_survive_preview_save_and_reopen(): void
+    {
+        $content = '<p>पहले का पाठ</p><figure class="image image_resized" style="width:320px">'
+            .'<img src="/storage/photo.png" alt="News photo" style="aspect-ratio:320 / 180;position:fixed" onerror="bad()">'
+            .'</figure><p>Text after the image.</p>';
+
+        $this->actingAs($this->admin)->postJson(route('articles.preview'), [
+            'content' => $content,
+            'content_format' => 'html',
+        ])->assertOk()->assertJsonPath('html', fn (string $html) =>
+            str_contains($html, 'aspect-ratio:320 / 180') && ! str_contains($html, 'onerror')
+        );
+
+        $this->post('/articles', ['title' => 'Resized visual image', 'content' => $content])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $article = Article::where('title', 'Resized visual image')->firstOrFail();
+        $this->assertStringContainsString('width:320px', $article->content);
+        $this->assertStringContainsString('alt="News photo"', $article->content);
+        $this->assertStringContainsString('पहले का पाठ', $article->content);
+        $this->assertStringContainsString('Text after the image.', $article->content);
+        $this->assertStringNotContainsString('position:fixed', $article->content);
+
+        $resized = str_replace(['320px', '320 / 180'], ['240px', '240 / 200'], $article->content);
+        $this->put("/articles/{$article->id}", ['title' => $article->title, 'content' => $resized])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $article->refresh();
+        $this->get(route('articles.edit', $article))->assertOk()
+            ->assertInertia(fn ($page) => $page->where('article.content', $article->content));
+
+        $this->post(route('admin.articles.publish', $article))->assertRedirect();
+        $this->get(route('news.show', $article->slug))->assertOk()->assertInertia(fn ($page) => $page
+            ->where('article.content', fn (string $html) => str_contains($html, 'width:240px')
+                && str_contains($html, 'aspect-ratio:240 / 200')));
+    }
+
     public function test_guest_cannot_create_article(): void
     {
         $this->post('/articles', ['title' => 'Test'])->assertRedirect('/login');

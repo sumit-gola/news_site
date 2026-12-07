@@ -130,10 +130,17 @@ class ArticleController extends Controller
     {
         $this->authorize('create', Article::class);
 
-        $validated = $request->validate(['content' => ['nullable', 'string']]);
+        $validated = $request->validate([
+            'content' => ['nullable', 'string'],
+            'content_format' => ['sometimes', 'in:markdown,html'],
+        ]);
+
+        $content = $validated['content'] ?? '';
 
         return response()->json([
-            'html' => HtmlSanitizer::clean($this->renderMarkdown($validated['content'] ?? '')),
+            'html' => HtmlSanitizer::clean(
+                ($validated['content_format'] ?? 'markdown') === 'html' ? $content : $this->renderMarkdown($content)
+            ),
         ]);
     }
 

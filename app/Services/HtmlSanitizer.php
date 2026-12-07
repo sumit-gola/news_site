@@ -43,7 +43,7 @@ class HtmlSanitizer
 
             // Register custom HTML5 elements not bundled in default definitions.
             $config->set('HTML.DefinitionID', 'newsportal-html5');
-            $config->set('HTML.DefinitionRev', 2);
+            $config->set('HTML.DefinitionRev', 3);
 
             // Allow a rich subset suitable for a news article editor
             $config->set('HTML.Allowed',
@@ -52,7 +52,7 @@ class HtmlSanitizer
                 'ul,ol,li,' .
                 'blockquote,pre,code,' .
                 'a[href|title|target|rel],' .
-                'img[src|alt|title|width|height],' .
+                'img[src|alt|title|width|height|style],' .
                 'table[style],caption,thead,tbody,tfoot,tr,colgroup,col[style],th[scope|colspan|rowspan|style],td[colspan|rowspan|style],' .
                 'figure[class|style],figcaption,' .
                 'div[class],span[class]'
@@ -66,6 +66,8 @@ class HtmlSanitizer
             // Force rel="noopener noreferrer" on external links
             $config->set('HTML.TargetBlank', true);
             $config->set('HTML.TargetNoreferrer', true);
+
+            $config->getCSSDefinition()->info['aspect-ratio'] = new ImageAspectRatio();
 
             if ($def = $config->maybeGetRawHTMLDefinition()) {
                 $def->addElement('figure', 'Block', 'Flow', 'Common');

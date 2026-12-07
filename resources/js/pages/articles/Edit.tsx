@@ -271,7 +271,6 @@ export default function EditArticle({ article, categories, tags, languages = { e
                             onChange={(content) => setData('content', content)}
                             error={errors.content}
                             onUploadingChange={setBodyImageUploading}
-                            format="html"
                             previewUrl={`/articles/${article.id}/preview`}
                         />
 

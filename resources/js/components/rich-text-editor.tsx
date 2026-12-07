@@ -3,6 +3,7 @@ import { LibraryBig } from 'lucide-react';
 import MediaPickerModal from '@/components/media/MediaPickerModal';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import ArticleImageSizeControls from '@/features/articles/ArticleImageSizeControls';
 import {
     AccessibilityHelp,
     Alignment,
@@ -38,6 +39,7 @@ import {
     ImageStyle,
     ImageToolbar,
     ImageUpload,
+    ImageUtils,
     Indent,
     IndentBlock,
     Italic,
@@ -47,7 +49,9 @@ import {
     ListProperties,
     MediaEmbed,
     Mention,
+    Notification,
     PageBreak,
+    PendingActions,
     Paragraph,
     PasteFromOffice,
     Plugin,
@@ -125,6 +129,8 @@ type RichTextEditorProps = {
     placeholder?: string;
     /** Show the "Insert from Media Library" button. Default true. */
     showMediaPicker?: boolean;
+    article?: boolean;
+    onPendingChange?: (pending: boolean) => void;
 };
 
 const BASE_PLUGINS = [
@@ -204,14 +210,19 @@ function buildConfig(
     onWordCount: (data: WordCountData) => void,
     placeholder?: string,
     uploadUrl?: string | false,
+    article = false,
 ): EditorConfig {
     return {
         licenseKey: 'GPL',
         plugins: BASE_PLUGINS,
         placeholder,
-        menuBar: { isVisible: true },
+        menuBar: { isVisible: !article },
         toolbar: {
-            items: [
+            items: article ? [
+                'undo', 'redo', '|', 'heading', 'bold', 'italic', '|',
+                'bulletedList', 'numberedList', 'blockQuote', 'code', 'link', '|',
+                'uploadImage', 'insertImage', 'insertTable',
+            ] : [
                 'undo', 'redo',
                 '|', 'findAndReplace', 'selectAll', 'showBlocks', 'sourceEditing',
                 '|', 'heading', 'style',
@@ -270,13 +281,16 @@ function buildConfig(
             ],
         },
         image: {
+            ...(article && { resizeUnit: 'px' }),
             toolbar: [
                 'toggleImageCaption', 'imageTextAlternative',
                 '|', 'imageStyle:inline', 'imageStyle:wrapText', 'imageStyle:breakText', 'imageStyle:side',
-                '|', 'resizeImage:25', 'resizeImage:50', 'resizeImage:75', 'resizeImage:original',
+                ...(article ? [] : ['|', 'resizeImage:25', 'resizeImage:50', 'resizeImage:75', 'resizeImage:original']),
                 '|', 'linkImage',
             ],
-            resizeOptions: [
+            resizeOptions: article ? [
+                { name: 'resizeImage:original', value: null, label: 'Original' },
+            ] : [
                 { name: 'resizeImage:original', value: null, label: 'Original' },
                 { name: 'resizeImage:25', value: '25', label: '25%' },
                 { name: 'resizeImage:50', value: '50', label: '50%' },
@@ -284,6 +298,7 @@ function buildConfig(
             ],
             insert: {
                 integrations: uploadUrl ? ['upload', 'url'] : ['url'],
+                ...(article && { type: 'block' }),
             },
         },
         link: {
@@ -382,35 +397,61 @@ export function RichTextEditor({
     uploadUrl = '/editor/images/upload',
     placeholder,
     showMediaPicker = true,
+    article = false,
+    onPendingChange,
 }: RichTextEditorProps) {
     const [wordCount, setWordCount] = React.useState<WordCountData>({ words: 0, characters: 0 });
     const readingMinutes = Math.ceil(wordCount.words / 200);
     const [pickerOpen, setPickerOpen] = React.useState(false);
+    const [uploadError, setUploadError] = React.useState<string | null>(null);
     const [editorStatus, setEditorStatus] = React.useState<'loading' | 'ready' | 'source' | 'failed'>('loading');
-    const editorRef = React.useRef<{ getData: () => string; model: unknown; execute: (cmd: string, opts?: unknown) => void } | null>(null);
+    const [editor, setEditor] = React.useState<ClassicEditor | null>(null);
 
     const config = React.useMemo(
-        () => buildConfig(setWordCount, placeholder, uploadUrl),
-        [placeholder, uploadUrl],
+        () => buildConfig(setWordCount, placeholder, uploadUrl, article),
+        [placeholder, uploadUrl, article],
     );
 
+    React.useEffect(() => {
+        if (!editor || !onPendingChange) {
+            return;
+        }
+
+        const pending = editor.plugins.get(PendingActions);
+        const notification = editor.plugins.get(Notification);
+        const update = () => {
+            if (pending.hasAny) {
+                setUploadError(null);
+            }
+            onPendingChange(pending.hasAny);
+        };
+        const showUploadError = (_event: unknown, data: { message?: unknown }) => {
+            const message = data.message;
+            setUploadError(typeof message === 'string' ? message : 'Could not upload the image.');
+        };
+        pending.on('change:hasAny', update);
+        notification.on('show:warning:upload', showUploadError);
+        update();
+
+        return () => {
+            pending.off('change:hasAny', update);
+            notification.off('show:warning:upload', showUploadError);
+            onPendingChange(false);
+        };
+    }, [editor, onPendingChange]);
+
     const handleMediaSelect = React.useCallback((url: string, altText: string) => {
-        const editor = editorRef.current;
-        if (!editor) return;
-        // Insert image via CKEditor model API
-        (editor as unknown as { model: { change: (cb: (writer: unknown) => void) => void; document: { selection: unknown }; insertContent: (el: unknown, sel: unknown) => void } })
-            .model.change((writer: unknown) => {
-                const w = writer as { createElement: (tag: string, attrs: Record<string, string>) => unknown };
-                const imgEl = w.createElement('imageBlock', { src: url, alt: altText });
-                const ed = editor as unknown as { model: { document: { selection: unknown }; insertContent: (el: unknown, sel: unknown) => void } };
-                ed.model.insertContent(imgEl, ed.model.document.selection);
-            });
+        if (!editor) {
+            return;
+        }
+
+        editor.plugins.get(ImageUtils).insertImage({ src: url, alt: altText }, null, 'imageBlock');
         setPickerOpen(false);
-    }, []);
+    }, [editor]);
 
     return (
         <>
-            <div className="ckeditor-shell overflow-hidden rounded-md border border-input bg-background shadow-sm">
+            <div className="ckeditor-shell relative overflow-hidden rounded-md border border-input bg-background shadow-sm">
                 <div className="flex items-center justify-between gap-2 border-b border-input bg-muted/30 px-2 py-1.5">
                     {showMediaPicker && editorStatus === 'ready' && (
                         <Button
@@ -426,8 +467,8 @@ export function RichTextEditor({
                     )}
                     {editorStatus === 'loading' && <span role="status" className="text-xs text-muted-foreground">Loading editor…</span>}
                     {editorStatus === 'failed' && <span role="status" className="text-xs text-muted-foreground">The visual editor could not load. You can edit the article HTML below.</span>}
-                    <Button type="button" variant="outline" size="sm" className="ml-auto h-7 text-xs" onClick={() => {
-                        editorRef.current = null;
+                    <Button type="button" variant="outline" size="sm" className="ml-auto h-7 text-xs" disabled={editor?.plugins.get(PendingActions).hasAny} onClick={() => {
+                        setEditor(null);
                         setPickerOpen(false);
                         setEditorStatus(editorStatus === 'source' || editorStatus === 'failed' ? 'loading' : 'source');
                     }}>
@@ -447,13 +488,13 @@ export function RichTextEditor({
                         config={config}
                         data={value}
                         onReady={(editor) => {
-                            editorRef.current = editor as unknown as typeof editorRef.current;
+                            setEditor(editor);
                             editor.ui.getEditableElement()?.setAttribute('aria-label', 'Article body');
                             setEditorStatus('ready');
                         }}
                         onError={(error, details) => {
                             console.error('Article editor failed', error);
-                            editorRef.current = null;
+                            setEditor(null);
                             setPickerOpen(false);
                             if (details.phase === 'initialization' || !details.willEditorRestart) {
                                 setEditorStatus('failed');
@@ -464,6 +505,8 @@ export function RichTextEditor({
                         onChange={(_event, editor) => onChange(editor.getData())}
                     />
                 )}
+                {article && editor && editorStatus === 'ready' && <ArticleImageSizeControls editor={editor} />}
+                {article && uploadError && <p role="alert" className="px-3 py-2 text-sm text-destructive">{uploadError}</p>}
                 {editorStatus === 'ready' && (
                     <div className="flex items-center justify-end gap-4 border-t border-input px-3 py-1.5 text-xs text-muted-foreground">
                         <span>{readingMinutes} min read</span>
