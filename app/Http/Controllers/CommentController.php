@@ -32,7 +32,7 @@ class CommentController extends Controller
             abort_unless($parent !== null, 422, 'Invalid parent comment.');
         }
 
-        $autoApprove = $user?->isAdmin() ?? false;
+        $autoApprove = $user?->hasVerifiedEmail() && $user->hasPermission('comments.manage');
 
         Comment::create([
             'article_id'  => $article->id,
@@ -55,7 +55,7 @@ class CommentController extends Controller
     public function destroy(Request $request, Comment $comment): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($user && ($comment->isOwnedBy($user->id) || $user->roles()->where('name', 'admin')->exists()), 403);
+        abort_unless($user && ($comment->isOwnedBy($user->id) || ($user->hasVerifiedEmail() && $user->hasPermission('comments.manage'))), 403);
 
         $comment->delete();
 

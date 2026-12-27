@@ -5,11 +5,6 @@ namespace App\Policies;
 use App\Models\Category;
 use App\Models\User;
 
-/**
- * CategoryPolicy — controls authorization for category management.
- *
- * - Admin: Full control
- */
 class CategoryPolicy
 {
     /**
@@ -17,7 +12,7 @@ class CategoryPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->isAdmin();
+        return $user->hasPermission('categories.view');
     }
 
     /**
@@ -25,7 +20,7 @@ class CategoryPolicy
      */
     public function view(User $user, Category $category): bool
     {
-        return $user->isAdmin();
+        return $user->hasPermission('categories.view');
     }
 
     /**
@@ -33,7 +28,7 @@ class CategoryPolicy
      */
     public function create(User $user): bool
     {
-        return $user->isAdmin();
+        return $user->hasPermission('categories.create');
     }
 
     /**
@@ -41,7 +36,7 @@ class CategoryPolicy
      */
     public function update(User $user, Category $category): bool
     {
-        return $user->isAdmin();
+        return $user->hasPermission('categories.edit');
     }
 
     /**
@@ -49,7 +44,7 @@ class CategoryPolicy
      */
     public function delete(User $user, Category $category): bool
     {
-        return $user->isAdmin();
+        return $user->hasPermission('categories.delete');
     }
 
     /**
@@ -57,6 +52,6 @@ class CategoryPolicy
      */
     public function reorder(User $user): bool
     {
-        return $user->isAdmin();
+        return $user->hasPermission('categories.edit');
     }
 }

@@ -64,6 +64,7 @@ function RoleFormModal({
     editRole: Role | null;
     permissions: Record<string, Permission[]>;
 }) {
+    const { access, adminRequired } = usePage<{ access: string[]; adminRequired: string[] }>().props;
     const { data, setData, post, put, processing, errors, reset } = useForm({
         name:         editRole?.name ?? '',
         display_name: editRole?.display_name ?? '',
@@ -186,6 +187,7 @@ function RoleFormModal({
                                                 className="flex items-center gap-2 cursor-pointer"
                                             >
                                                 <Checkbox
+                                                    disabled={!access.includes(perm.name) || (editRole?.name === 'admin' && adminRequired.includes(perm.name))}
                                                     checked={data.permissions.includes(perm.name)}
                                                     onCheckedChange={() => togglePermission(perm.name)}
                                                 />
@@ -272,6 +274,7 @@ interface PageProps {
 }
 
 export default function RolesIndex({ roles, permissions }: PageProps) {
+    const { access, manageable } = usePage<{ access: string[]; manageable: number[] }>().props;
     const { props } = usePage<{ flash: { success?: string; error?: string } }>();
 
     React.useEffect(() => {
@@ -299,7 +302,7 @@ export default function RolesIndex({ roles, permissions }: PageProps) {
                             {roles.length} roles · {totalPermissions} permissions defined
                         </p>
                     </div>
-                    <Button onClick={() => { setEditRole(null); setModalOpen(true); }}>
+                    <Button disabled={!access.includes('roles.create')} onClick={() => { setEditRole(null); setModalOpen(true); }}>
                         <Plus className="mr-1.5 size-4" />
                         New Role
                     </Button>
@@ -346,7 +349,7 @@ export default function RolesIndex({ roles, permissions }: PageProps) {
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent align="end">
                                                 <DropdownMenuItem
-                                                    onClick={() => { setEditRole(role); setModalOpen(true); }}
+                                                    disabled={!access.includes('roles.edit') || !manageable.includes(role.id)} onClick={() => { setEditRole(role); setModalOpen(true); }}
                                                 >
                                                     <Pencil className="mr-2 size-4" />
                                                     Edit
@@ -355,7 +358,7 @@ export default function RolesIndex({ roles, permissions }: PageProps) {
                                                 <DropdownMenuItem
                                                     className="text-destructive focus:text-destructive"
                                                     onClick={() => setDeleteRole(role)}
-                                                    disabled={role.name === 'admin'}
+                                                    disabled={role.name === 'admin' || role.users_count > 0 || !access.includes('roles.delete') || !manageable.includes(role.id)}
                                                 >
                                                     <Trash2 className="mr-2 size-4" />
                                                     Delete

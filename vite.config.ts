@@ -18,6 +18,7 @@ export default defineConfig({
         }),
         tailwindcss(),
         wayfinder({
+            command: 'php artisan wayfinder:generate-locked',
             formVariants: true,
         }),
     ],

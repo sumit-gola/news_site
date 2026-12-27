@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\Permission;
 use App\Models\Role;
 use Illuminate\Http\RedirectResponse;
@@ -18,10 +19,13 @@ class RoleController extends Controller
      */
     public function index(): Response
     {
+        $roles = Role::whereNotIn('name', Role::RETIRED_NAMES)->with('permissions')->withCount('users')->get();
+
         return Inertia::render('admin/roles/index', [
-            'roles'       => Role::whereNotIn('name', Role::RETIRED_NAMES)
-                ->with('permissions')->withCount('users')->get(),
+            'roles' => $roles,
+            'manageable' => $roles->filter(fn (Role $role) => auth()->user()->canDelegate($role))->values()->modelKeys(),
             'permissions' => Permission::grouped(),
+            'adminRequired' => Role::ADMIN_REQUIRED,
         ]);
     }
 
@@ -39,6 +43,8 @@ class RoleController extends Controller
             'permissions.*'=> ['string', 'exists:permissions,name'],
         ]);
 
+        abort_unless($validated['name'] !== 'admin'
+            && ! array_diff($validated['permissions'] ?? [], $request->user()->permissionNames()), 403);
         $role = Role::create([
             'name'         => $validated['name'],
             'display_name' => $validated['display_name'],
@@ -49,6 +55,8 @@ class RoleController extends Controller
         if (! empty($validated['permissions'])) {
             $role->syncPermissionsByName($validated['permissions']);
         }
+
+        ActivityLog::record('created', "Created role {$role->name}", $role, ['permissions' => $validated['permissions'] ?? []]);
 
         return back()->with('success', 'Role created successfully.');
     }
@@ -66,13 +74,22 @@ class RoleController extends Controller
             'permissions.*'=> ['string', 'exists:permissions,name'],
         ]);
 
+        $before = $role->permissions->pluck('name')->all();
+        $after = $validated['permissions'] ?? [];
+        abort_unless($request->user()->canDelegate($role)
+            && ! array_diff($after, $request->user()->permissionNames()), 403);
+        if ($role->name === 'admin') {
+            abort_if(! empty(array_diff(Role::ADMIN_REQUIRED, $after)), 403);
+        }
+
         $role->update([
             'display_name' => $validated['display_name'],
             'description'  => $validated['description'] ?? null,
             'color'        => $validated['color'],
         ]);
 
-        $role->syncPermissionsByName($validated['permissions'] ?? []);
+        $role->syncPermissionsByName($after);
+        ActivityLog::record('updated', "Updated role {$role->name}", $role, compact('before', 'after'));
 
         return back()->with('success', 'Role updated successfully.');
     }
@@ -86,6 +103,12 @@ class RoleController extends Controller
             return back()->with('error', 'Cannot delete system roles.');
         }
 
+        abort_unless(auth()->user()->canDelegate($role), 403);
+        if ($role->users()->exists()) {
+            return back()->with('error', 'Reassign users before deleting this role.');
+        }
+
+        ActivityLog::record('deleted', "Deleted role {$role->name}", $role, ['permissions' => $role->permissions->pluck('name')]);
         $role->delete();
 
         return back()->with('success', 'Role deleted successfully.');

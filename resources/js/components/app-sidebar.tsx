@@ -39,7 +39,7 @@ import {
     SidebarGroupLabel,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
-import type { Auth, NavItem } from '@/types';
+import type { NavItem } from '@/types';
 
 const footerNavItems: NavItem[] = [
     {
@@ -55,12 +55,11 @@ const footerNavItems: NavItem[] = [
 ];
 
 export function AppSidebar() {
-    const { auth, comments } = usePage<{ auth: Auth; comments?: { pendingCount?: number } }>().props;
-    const user = auth?.user;
-    const roles = user?.roles?.map((r) => r.name) ?? [];
+    const { comments } = usePage<{ comments?: { pendingCount?: number } }>().props;
+    const { access } = usePage<{ access: string[] }>().props;
     const pendingCommentsCount = comments?.pendingCount ?? 0;
 
-    const isAdmin    = roles.includes('admin');
+
 
     const { url } = usePage();
 
@@ -105,7 +104,7 @@ export function AppSidebar() {
                 </SidebarGroup>
 
                 {/* ── Admin Section ──────────────────────────── */}
-                {isAdmin && (
+                {access.length > 0 && (
                     <>
                         <div className="my-2 h-px bg-gradient-to-r from-transparent via-red-200 to-transparent dark:via-red-800/40" />
                         <AdminNav pendingCommentsCount={pendingCommentsCount} />
@@ -163,16 +162,17 @@ function CountBadge({ count, color = 'red' }: { count: number; color?: string })
 /* ── Admin Nav ──────────────────────────────────────────────── */
 function AdminNav({ pendingCommentsCount }: { pendingCommentsCount: number }) {
     const { url } = usePage();
+    const { access } = usePage<{ access: string[] }>().props;
     const [commentsOpen, setCommentsOpen] = React.useState(url.startsWith('/admin/comments'));
 
     const items = [
-        { title: 'User Management',     href: '/admin/users',             icon: Users      },
-        { title: 'Roles & Permissions', href: '/admin/roles',             icon: Shield     },
-        { title: 'Articles',            href: '/admin/articles',          icon: Newspaper  },
-        { title: 'Pages',               href: '/pages',                   icon: FileText   },
-        { title: 'Categories',          href: '/categories',              icon: BookOpen   },
-        { title: 'Media Library',       href: '/admin/media',             icon: HardDrive  },
-        { title: 'Settings',            href: '/settings/profile',        icon: Settings   },
+        { title: 'User Management', ability: 'users.view',     href: '/admin/users',             icon: Users      },
+        { title: 'Roles & Permissions', ability: 'roles.view', href: '/admin/roles',             icon: Shield     },
+        { title: 'Articles', ability: 'articles.view',            href: '/admin/articles',          icon: Newspaper  },
+        { title: 'Pages', ability: 'pages.manage',               href: '/pages',                   icon: FileText   },
+        { title: 'Categories', ability: 'categories.view',          href: '/categories',              icon: BookOpen   },
+        { title: 'Media Library', ability: 'media.view',       href: '/admin/media',             icon: HardDrive  },
+        { title: 'Settings', ability: '',            href: '/settings/profile',        icon: Settings   },
     ];
 
     const activeCls = 'group/item h-9 gap-3 rounded-lg px-3 transition-all duration-150 ' +
@@ -192,7 +192,7 @@ function AdminNav({ pendingCommentsCount }: { pendingCommentsCount: number }) {
                 />
             </SidebarGroupLabel>
             <SidebarMenu className="gap-0.5">
-                {items.map((item) => (
+                {items.filter(item => !item.ability || access.includes(item.ability)).map((item) => (
                     <SidebarMenuItem key={item.title}>
                         <SidebarMenuButton
                             asChild
@@ -209,7 +209,7 @@ function AdminNav({ pendingCommentsCount }: { pendingCommentsCount: number }) {
                 ))}
 
                 {/* Comments collapsible */}
-                <Collapsible open={commentsOpen} onOpenChange={setCommentsOpen} asChild>
+                {access.includes('comments.manage') && <Collapsible open={commentsOpen} onOpenChange={setCommentsOpen} asChild>
                     <SidebarMenuItem>
                         <CollapsibleTrigger asChild>
                             <SidebarMenuButton
@@ -246,7 +246,7 @@ function AdminNav({ pendingCommentsCount }: { pendingCommentsCount: number }) {
                             </SidebarMenuSub>
                         </CollapsibleContent>
                     </SidebarMenuItem>
-                </Collapsible>
+                </Collapsible>}
             </SidebarMenu>
         </SidebarGroup>
     );

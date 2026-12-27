@@ -72,8 +72,6 @@ class ArticleController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        abort_unless($user->isAdmin(), 403);
-
         $query = $this->applyListingFilters(Article::query(), $request)
             ->when($request->from_date, fn ($builder) => $builder->whereDate('updated_at', '>=', $request->from_date))
             ->when($request->to_date, fn ($builder) => $builder->whereDate('updated_at', '<=', $request->to_date));
@@ -206,6 +204,10 @@ class ArticleController extends Controller
 
         ActivityLog::record('created', 'created', $article);
 
+        if (! $user->can('update', $article)) {
+            return to_route($user->hasPermission('articles.view') ? 'articles.index' : 'dashboard')->with('success', 'Draft saved.');
+        }
+
         return redirect()->route('articles.edit', $article)->with('success', 'Article created successfully. Edit and submit for review.');
     }
 
@@ -220,7 +222,7 @@ class ArticleController extends Controller
             $article->increment('views');
         }
 
-        $comments = Comment::withTrashed()
+        $comments = auth()->user()->hasPermission('comments.manage') ? Comment::withTrashed()
             ->where('article_id', $article->id)
             ->with(['user:id,name', 'parent:id,body,guest_name,user_id'])
             ->orderBy('created_at')
@@ -237,10 +239,10 @@ class ArticleController extends Controller
                 'user'            => $c->user ? ['id' => $c->user->id, 'name' => $c->user->name] : null,
                 'created_at'      => $c->created_at?->toISOString(),
                 'deleted_at'      => $c->deleted_at?->toISOString(),
-            ]);
+            ]) : [];
 
         return Inertia::render('articles/Show', [
-            'article'  => $article->load(['author', 'meta', 'categories', 'tags', 'approvedBy']),
+            'article'  => $article->load(['author:id,name', 'meta', 'categories', 'tags', 'approvedBy:id,name']),
             'comments' => $comments,
         ]);
     }
@@ -419,6 +421,13 @@ class ArticleController extends Controller
         $user = $request->user();
         $action = $validated['action'];
         $articles = Article::query()->whereIn('id', $validated['ids'])->get();
+        $ability = match ($action) {
+            'draft', 'pending' => 'publish',
+            default => $action,
+        };
+        foreach ($articles as $article) {
+            $this->authorize($ability, $article);
+        }
         $count = 0;
 
         foreach ($articles as $article) {

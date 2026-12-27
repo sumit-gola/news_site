@@ -65,6 +65,7 @@ function UserFormModal({
     editUser: User | null;
     roles: Role[];
 }) {
+    const { access, assignable } = usePage<{ access: string[]; assignable: number[] }>().props;
     const { data, setData, post, put, processing, errors, reset } = useForm({
         name:                  editUser?.name ?? '',
         email:                 editUser?.email ?? '',
@@ -168,12 +169,13 @@ function UserFormModal({
                             <Label htmlFor="role">Role</Label>
                             <select
                                 id="role"
+                                disabled={!access.includes('roles.assign')}
                                 value={data.role}
                                 onChange={(e) => setData('role', e.target.value)}
                                 className="border-input bg-background text-foreground flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-xs focus:outline-none focus:ring-1"
                             >
-                                <option value="">Select role</option>
-                                {roles.map((r) => (
+                                <option value="">{editUser ? 'Keep existing roles' : 'Select role'}</option>
+                                {roles.filter(r => assignable.includes(r.id)).map((r) => (
                                     <option key={r.id} value={r.name}>
                                         {r.display_name}
                                     </option>
@@ -263,6 +265,9 @@ function DeleteDialog({
 
 // ── Main Page ─────────────────────────────────────────────────────────────────
 export default function UsersIndex({ users, roles, filters }: PageProps) {
+    const { access, manageable } = usePage<{ access: string[]; manageable: number[] }>().props;
+    const canDelete = (id: number) => access.includes('users.delete') && manageable.includes(id);
+    const canEdit = (id: number) => access.includes('users.edit') && manageable.includes(id);
     const { props } = usePage<{ flash: { success?: string; error?: string } }>();
 
     // Show flash messages as toasts
@@ -290,7 +295,7 @@ export default function UsersIndex({ users, roles, filters }: PageProps) {
     const [deleteUser, setDeleteUser] = React.useState<User | null>(null);
 
     // Bulk selection
-    const { selected, allSelected, toggleSelectAll, toggleSelect, clearSelection } = usePageSelection(users.data);
+    const { selected, allSelected, toggleSelectAll, toggleSelect, clearSelection } = usePageSelection(users.data.filter(user => canDelete(user.id)));
 
     const bulkDelete = () => {
         if (!selected.length) return;
@@ -324,6 +329,7 @@ export default function UsersIndex({ users, roles, filters }: PageProps) {
                         </p>
                     </div>
                     <Button
+                        disabled={!access.includes('users.create') || !access.includes('roles.assign')}
                         onClick={() => {
                             setEditUser(null);
                             setModalOpen(true);
@@ -390,7 +396,7 @@ export default function UsersIndex({ users, roles, filters }: PageProps) {
                         <TableHeader>
                             <TableRow>
                                 <TableHead className="w-10">
-                                    <Checkbox checked={allSelected} onCheckedChange={toggleSelectAll} />
+                                    <Checkbox disabled={!access.includes('users.delete')} checked={allSelected} onCheckedChange={toggleSelectAll} />
                                 </TableHead>
                                 <TableHead>User</TableHead>
                                 <TableHead>Role</TableHead>
@@ -413,7 +419,7 @@ export default function UsersIndex({ users, roles, filters }: PageProps) {
                                         <TableRow key={user.id} data-state={selected.includes(user.id) ? 'selected' : undefined}>
                                             <TableCell>
                                                 <Checkbox
-                                                    checked={selected.includes(user.id)}
+                                                    disabled={!canDelete(user.id)} checked={selected.includes(user.id)}
                                                     onCheckedChange={() => toggleSelect(user.id)}
                                                 />
                                             </TableCell>
@@ -438,7 +444,7 @@ export default function UsersIndex({ users, roles, filters }: PageProps) {
                                             <TableCell>
                                                 <div className="flex items-center gap-2">
                                                     <Switch
-                                                        checked={user.status === 'active'}
+                                                        disabled={!canEdit(user.id)} checked={user.status === 'active'}
                                                         onCheckedChange={() => toggleStatus(user)}
                                                     />
                                                     <span
@@ -459,7 +465,7 @@ export default function UsersIndex({ users, roles, filters }: PageProps) {
                                                         </Button>
                                                     </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end">
-                                                        <DropdownMenuItem
+                                                        <DropdownMenuItem disabled={!canEdit(user.id)}
                                                             onClick={() => {
                                                                 setEditUser(user);
                                                                 setModalOpen(true);
@@ -471,7 +477,7 @@ export default function UsersIndex({ users, roles, filters }: PageProps) {
                                                         <DropdownMenuSeparator />
                                                         <DropdownMenuItem
                                                             className="text-destructive focus:text-destructive"
-                                                            onClick={() => setDeleteUser(user)}
+                                                            disabled={!canDelete(user.id)} onClick={() => setDeleteUser(user)}
                                                         >
                                                             <Trash2 className="mr-2 size-4" />
                                                             Delete

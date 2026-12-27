@@ -43,11 +43,14 @@ class HandleInertiaRequests extends Middleware
 
         if ($user) {
             $user->loadMissing('roles');
+            $user->makeHidden('permissions');
+            $user->roles->each->makeHidden('permissions');
         }
 
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            'access' => $user?->permissionNames() ?? [],
             'auth' => [
                 'user' => $user,
             ],
@@ -56,7 +59,7 @@ class HandleInertiaRequests extends Middleware
                 'error'   => fn () => $request->session()->get('error'),
             ],
             'comments' => fn () => [
-                'pendingCount' => $user?->isAdmin() ? $this->pendingCommentCount() : 0,
+                'pendingCount' => $user?->hasPermission('comments.manage') ? $this->pendingCommentCount() : 0,
             ],
             'navCategories' => fn () => $request->routeIs('public.page.show') ? $this->navCategories() : [],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',

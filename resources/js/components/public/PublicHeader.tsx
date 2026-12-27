@@ -173,7 +173,8 @@ function MoreNavTab({ categories }: { categories: Category[] }) {
 }
 
 export default function PublicHeader({ navCategories }: Props) {
-    const { auth } = usePage<{ auth: Auth }>().props;
+    const { auth, access } = usePage<{ auth: Auth; access: string[] }>().props;
+    const accountUrl = access.length ? '/dashboard' : '/settings/profile';
     const { appearance, resolvedAppearance, updateAppearance } = useAppearance();
     const [mobileOpen, setMobileOpen] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
@@ -267,11 +268,11 @@ export default function PublicHeader({ navCategories }: Props) {
                     <div className="flex items-center gap-4">
                         {auth?.user ? (
                             <Link
-                                href="/dashboard"
+                                href={accountUrl}
                                 className="flex items-center gap-1.5 text-gray-300 transition hover:text-white"
                             >
                                 <LayoutDashboard className="size-3" />
-                                <span className="hidden sm:inline">Dashboard</span>
+                                <span className="hidden sm:inline">{access.length ? 'Dashboard' : 'My account'}</span>
                             </Link>
                         ) : (
                             <Link
@@ -532,9 +533,9 @@ export default function PublicHeader({ navCategories }: Props) {
                     <div className="mt-auto border-t border-gray-100 px-5 py-4 dark:border-gray-800">
                         {auth?.user ? (
                             <Button asChild variant="outline" className="w-full justify-start gap-2">
-                                <Link href="/dashboard">
+                                <Link href={accountUrl}>
                                     <LayoutDashboard className="size-4" />
-                                    Go to Dashboard
+                                    {access.length ? 'Go to Dashboard' : 'My account'}
                                 </Link>
                             </Button>
                         ) : (

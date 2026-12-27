@@ -31,9 +31,23 @@ class UserController extends Controller
             ->when($request->status, fn ($q) => $q->where('status', $request->status))
             ->latest();
 
+        $users = $query->paginate(10)->withQueryString();
+        $users->getCollection()->load(['permissions', 'roles.permissions']);
+        $manageable = $users->getCollection()->filter(fn (User $user) => $request->user()->canManageAccount($user))->values()->modelKeys();
+        $roles = Role::whereNotIn('name', Role::RETIRED_NAMES)->with('permissions')->get();
+
+        $assignable = $roles->filter(fn (Role $role) => $request->user()->canDelegate($role))->values()->modelKeys();
+        $roles->each->unsetRelation('permissions');
+        foreach ($users as $listedUser) {
+            $listedUser->unsetRelation('permissions');
+            $listedUser->roles->each->unsetRelation('permissions');
+        }
+
         return Inertia::render('admin/users/index', [
-            'users'   => $query->paginate(10)->withQueryString(),
-            'roles'   => Role::whereNotIn('name', Role::RETIRED_NAMES)->get(),
+            'users' => $users,
+            'manageable' => $manageable,
+            'assignable' => $assignable,
+            'roles' => $roles,
             'filters' => $request->only(['search', 'role', 'status']),
         ]);
     }
@@ -51,6 +65,7 @@ class UserController extends Controller
             'status'   => ['required', Rule::in(['active', 'inactive'])],
         ]);
 
+        $this->authorizeAssignment($request, $validated['role']);
         $user = User::create([
             'name'     => $validated['name'],
             'email'    => $validated['email'],
@@ -78,27 +93,39 @@ class UserController extends Controller
             'name'     => ['required', 'string', 'max:255'],
             'email'    => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
-            'role'     => ['required', 'string', 'exists:roles,name', Rule::notIn(Role::RETIRED_NAMES)],
+            'role'     => ['nullable', 'string', 'exists:roles,name', Rule::notIn(Role::RETIRED_NAMES)],
             'status'   => ['required', Rule::in(['active', 'inactive'])],
         ]);
 
-        $before = ['name' => $user->name, 'email' => $user->email, 'status' => $user->status];
+        abort_unless($request->user()->canManageAccount($user), 403);
+        $roles = $user->roles->pluck('name')->all();
+        $changeRole = ! empty($validated['role']) && ! in_array($validated['role'], $roles, true);
+        if ($changeRole) {
+            $this->authorizeAssignment($request, $validated['role']);
+        }
 
+        $before = ['roles' => $roles, 'name' => $user->name, 'email' => $user->email, 'status' => $user->status];
+
+        if ($user->email !== $validated['email']) {
+            $user->email_verified_at = null;
+        }
         $user->update([
             'name'   => $validated['name'],
             'email'  => $validated['email'],
             'status' => $validated['status'],
         ]);
 
-        if ($validated['password']) {
+        if (! empty($validated['password'])) {
             $user->update(['password' => Hash::make($validated['password'])]);
         }
 
-        $user->syncRoles([$validated['role']]);
+        if ($changeRole) {
+            $user->syncRoles([$validated['role']]);
+        }
 
         ActivityLog::record('updated', "Updated user {$user->name}", $user, [
             'before' => $before,
-            'after'  => ['name' => $user->name, 'email' => $user->email, 'status' => $user->status],
+            'after'  => ['roles' => $user->roles->pluck('name')->all(), 'name' => $user->name, 'email' => $user->email, 'status' => $user->status],
         ]);
 
         return back()->with('success', 'User updated successfully.');
@@ -109,9 +136,7 @@ class UserController extends Controller
      */
     public function destroy(User $user): RedirectResponse
     {
-        if ($user->id === auth()->id()) {
-            return back()->with('error', 'You cannot delete your own account.');
-        }
+        abort_unless(auth()->user()->canManageAccount($user), 403);
 
         $name = $user->name;
         ActivityLog::record('deleted', "Deleted user {$name}", $user);
@@ -130,15 +155,12 @@ class UserController extends Controller
             'ids.*' => ['integer', 'exists:users,id'],
         ]);
 
-        $ids = array_filter($request->ids, fn ($id) => $id !== auth()->id());
+        $users = User::with(['roles.permissions', 'permissions'])->whereKey($request->input('ids'))->get();
+        foreach ($users as $user) {
+            $this->destroy($user);
+        }
 
-        User::whereIn('id', $ids)->each(function (User $user) {
-            ActivityLog::record('deleted', "Bulk deleted user {$user->name}", $user);
-        });
-
-        User::whereIn('id', $ids)->delete();
-
-        return back()->with('success', count($ids).' users deleted.');
+        return back()->with('success', $users->count().' users deleted.');
     }
 
     /**
@@ -146,9 +168,17 @@ class UserController extends Controller
      */
     public function toggleStatus(User $user): RedirectResponse
     {
+        abort_unless(auth()->user()->canManageAccount($user), 403);
         $user->update(['status' => $user->status === 'active' ? 'inactive' : 'active']);
         ActivityLog::record('updated', "Toggled status for {$user->name} to {$user->status}", $user);
 
         return back()->with('success', 'User status updated.');
+    }
+
+    private function authorizeAssignment(Request $request, string $name): void
+    {
+        $role = Role::where('name', $name)->firstOrFail();
+        abort_unless($role->name === $name, 403);
+        abort_unless($request->user()->hasPermission('roles.assign') && $request->user()->canDelegate($role), 403);
     }
 }

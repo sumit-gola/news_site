@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     AlertCircle,
     ArrowUpDown,
@@ -92,6 +92,9 @@ export default function AdminArticleIndex({
     const [showFilters, setShowFilters] = useState(
         !!(filters.author_id || filters.category_id || filters.tag_id || filters.from_date || filters.to_date)
     );
+    const { access } = usePage<{ access: string[] }>().props;
+    const canPublish = access.includes('articles.publish');
+    const canApprove = access.includes('articles.approve');
     const [selected, setSelected]       = useState<number[]>([]);
     const searchRef                     = useRef<HTMLInputElement>(null);
 
@@ -170,11 +173,11 @@ export default function AdminArticleIndex({
                             {summary.total.toLocaleString()} total · {publishedPct}% published
                         </p>
                     </div>
-                    <Button asChild size="sm" className="h-8 gap-1.5 text-xs">
+                    {access.includes('articles.create') && <Button asChild size="sm" className="h-8 gap-1.5 text-xs">
                         <Link href="/articles/create">
                             <Plus className="size-3.5" /> New Article
                         </Link>
-                    </Button>
+                    </Button>}
                 </div>
 
                 {/* ─── STAT PILLS ──────────────────────────────────────────── */}
@@ -353,13 +356,13 @@ export default function AdminArticleIndex({
                                 <div className="flex items-center gap-1.5 rounded-md border bg-muted/30 px-2 py-1">
                                     <span className="text-[11px] text-muted-foreground">{selected.length} selected:</span>
                                     <button
-                                        onClick={bulkPublish}
+                                        disabled={!canPublish} onClick={bulkPublish}
                                         className="flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium text-emerald-600 hover:bg-emerald-50 transition-colors"
                                     >
                                         <Globe2 className="size-3" /> Publish
                                     </button>
                                     <button
-                                        onClick={bulkDelete}
+                                        disabled={!access.includes('articles.delete')} onClick={bulkDelete}
                                         className="flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium text-red-500 hover:bg-red-50 transition-colors"
                                     >
                                         <Trash2 className="size-3" /> Delete
@@ -371,16 +374,16 @@ export default function AdminArticleIndex({
                                             </button>
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent align="end" className="w-44">
-                                            <DropdownMenuItem onClick={bulkApprove} className="text-xs">
+                                            <DropdownMenuItem disabled={!canApprove || !canPublish} onClick={bulkApprove} className="text-xs">
                                                 <CheckCircle2 className="mr-1.5 size-3.5" /> Approve + Publish
                                             </DropdownMenuItem>
-                                            <DropdownMenuItem onClick={bulkReject} className="text-xs">
+                                            <DropdownMenuItem disabled={!canApprove} onClick={bulkReject} className="text-xs">
                                                 <ThumbsDown className="mr-1.5 size-3.5" /> Reject
                                             </DropdownMenuItem>
-                                            <DropdownMenuItem onClick={bulkMoveToPending} className="text-xs">
+                                            <DropdownMenuItem disabled={!canPublish} onClick={bulkMoveToPending} className="text-xs">
                                                 <Clock3 className="mr-1.5 size-3.5" /> Move to Pending
                                             </DropdownMenuItem>
-                                            <DropdownMenuItem onClick={bulkMoveToDraft} className="text-xs">
+                                            <DropdownMenuItem disabled={!canPublish} onClick={bulkMoveToDraft} className="text-xs">
                                                 <FileText className="mr-1.5 size-3.5" /> Move to Draft
                                             </DropdownMenuItem>
                                         </DropdownMenuContent>

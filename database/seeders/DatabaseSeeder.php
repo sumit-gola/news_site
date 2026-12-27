@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             SqliteImportSeeder::class,
+            RolesAndPermissionsSeeder::class,
         ]);
     }
 }

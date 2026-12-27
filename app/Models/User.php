@@ -15,8 +15,51 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 
 #[Fillable(['name', 'email', 'password', 'status'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
-class User extends Authenticatable
+class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVerifyEmail
 {
+    protected $attributes = ['status' => 'active'];
+
+    protected static function booted(): void
+    {
+        static::updating(function (User $user) {
+            if ($user->isDirty('status') && ! $user->isActive()) {
+                $user->setRememberToken(null);
+                if (config('session.driver') === 'database') {
+                    \Illuminate\Support\Facades\DB::connection(config('session.connection'))
+                        ->table(config('session.table'))->where('user_id', $user->id)->delete();
+                }
+            }
+        });
+
+        static::deleting(function (User $user) {
+            $user->roles()->detach();
+            $user->permissions()->detach();
+        });
+    }
+
+    public function canManageAccount(User $target): bool
+    {
+        return ! $this->is($target)
+            && (! $target->isAdmin() || $this->isAdmin())
+            && ! array_diff($target->permissionNames(), $this->permissionNames());
+    }
+
+    public function canDelegate(Role $role): bool
+    {
+        return ! in_array($role->name, Role::RETIRED_NAMES, true)
+            && ($role->name !== 'admin' || $this->isAdmin())
+            && ! array_diff($role->permissions->pluck('name')->all(), $this->permissionNames());
+    }
+
+    public function permissionNames(): array
+    {
+        $this->loadMissing(['permissions', 'roles.permissions']);
+
+        return $this->roles->whereNotIn('name', Role::RETIRED_NAMES)
+            ->flatMap(fn (Role $role) => $role->permissions->pluck('name'))
+            ->merge($this->permissions->pluck('name'))->unique()->values()->all();
+    }
+
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, TwoFactorAuthenticatable;
 
@@ -71,6 +114,7 @@ class User extends Authenticatable
             ->whereNotIn('name', Role::RETIRED_NAMES)
             ->pluck('id');
         $this->roles()->syncWithoutDetaching($roleIds);
+        $this->unsetRelation('roles');
     }
 
     /**
@@ -81,6 +125,7 @@ class User extends Authenticatable
         $roleModel = Role::where('name', $role)->first();
         if ($roleModel) {
             $this->roles()->detach($roleModel->id);
+            $this->unsetRelation('roles');
         }
     }
 
@@ -93,6 +138,7 @@ class User extends Authenticatable
             ->whereNotIn('name', Role::RETIRED_NAMES)
             ->pluck('id');
         $this->roles()->sync($roleIds);
+        $this->unsetRelation('roles');
     }
 
     /**
@@ -110,21 +156,7 @@ class User extends Authenticatable
      */
     public function hasPermission(string $permission): bool
     {
-        // Direct user permission
-        $this->loadMissing('permissions');
-        if ($this->permissions->contains('name', $permission)) {
-            return true;
-        }
-
-        // Via roles
-        $this->loadMissing('roles.permissions');
-        foreach ($this->roles as $role) {
-            if (! in_array($role->name, Role::RETIRED_NAMES, true) && $role->permissions->contains('name', $permission)) {
-                return true;
-            }
-        }
-
-        return false;
+        return $this->isActive() && in_array($permission, $this->permissionNames(), true);
     }
 
     /**

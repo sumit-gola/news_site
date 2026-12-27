@@ -26,7 +26,8 @@ test('the dashboard directs non-admin accounts to their landing page', function 
 
 test('admins can visit the editorial dashboard', function () {
     $user = User::factory()->create();
-    $user->roles()->attach(Role::create(['name' => 'admin', 'display_name' => 'Admin']));
+    $this->seed(\Database\Seeders\RolesAndPermissionsSeeder::class);
+    $user->assignRole('admin');
 
     $this->actingAs($user)->get(route('dashboard'))->assertOk();
 });

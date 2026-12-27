@@ -9,7 +9,8 @@ interface Props {
 }
 
 export default function PublicLayout({ children }: Props) {
-    const { auth, navCategories } = usePage<{ auth: Auth; navCategories: Category[] }>().props;
+    const { auth, access, navCategories } = usePage<{ auth: Auth; access: string[]; navCategories: Category[] }>().props;
+    const accountUrl = access.length ? '/dashboard' : '/settings/profile';
     const categories: Category[] = navCategories ?? [];
 
     return (
@@ -59,7 +60,7 @@ export default function PublicLayout({ children }: Props) {
                                 <li><Link href="/contact-us" className="transition hover:text-white">Contact Us</Link></li>
                                 <li><Link href="/privacy-policy" className="transition hover:text-white">Privacy Policy</Link></li>
                                 {auth?.user ? (
-                                    <li><Link href="/dashboard" className="transition hover:text-white">Dashboard</Link></li>
+                                    <li><Link href={accountUrl} className="transition hover:text-white">{access.length ? 'Dashboard' : 'My account'}</Link></li>
                                 ) : (
                                     <li><Link href="/login" className="transition hover:text-white">Sign in</Link></li>
                                 )}
@@ -87,7 +88,7 @@ export default function PublicLayout({ children }: Props) {
                         <Search className="size-4" />
                         Search
                     </Link>
-                    <Link href={auth?.user ? '/dashboard' : '/login'} className="flex flex-col items-center gap-1 px-2 py-2 text-xs font-medium text-gray-600 hover:text-red-600 dark:text-gray-300 dark:hover:text-red-400">
+                    <Link href={auth?.user ? accountUrl : '/login'} className="flex flex-col items-center gap-1 px-2 py-2 text-xs font-medium text-gray-600 hover:text-red-600 dark:text-gray-300 dark:hover:text-red-400">
                         <UserCircle className="size-4" />
                         {auth?.user ? 'Account' : 'Login'}
                     </Link>

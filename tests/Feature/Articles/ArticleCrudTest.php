@@ -24,7 +24,8 @@ class ArticleCrudTest extends TestCase
 
         $this->seed(\Database\Seeders\RolesAndPermissionsSeeder::class);
 
-        $this->admin    = User::where('email', 'admin@newsportal.com')->first();
+        $this->admin = User::factory()->create();
+        $this->admin->assignRole('admin');
     }
 
     // ─── Create ───────────────────────────────────────────────────────────────

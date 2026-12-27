@@ -3,7 +3,6 @@
 use App\Models\Article;
 use App\Models\Category;
 use App\Models\Comment;
-use App\Models\Role;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -110,7 +109,8 @@ test('article detail preserves bylines, approved threads and the synchronous vie
 
 test('editorial listing keeps summary counts independent of the active status filter and remains admin-only', function () {
     $admin = User::factory()->create();
-    $admin->roles()->attach(Role::create(['name' => 'admin', 'display_name' => 'Admin']));
+    $this->seed(\Database\Seeders\RolesAndPermissionsSeeder::class);
+    $admin->assignRole('admin');
 
     foreach (['draft', 'pending', 'published', 'rejected'] as $status) {
         Article::create([

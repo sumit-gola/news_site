@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import {
     Activity,
     AlertCircle,
@@ -176,11 +176,12 @@ function DistBar({ articles }: { articles: ArticleStats }) {
 
 /* ─── Dashboard ─────────────────────────────────────── */
 export default function Dashboard({ stats, recentArticles, pendingReview, recentComments, topCategories, recentActivity }: Props) {
+    const { access } = usePage<{ access: string[] }>().props;
     const actions = [
-        { label: 'New Article',    href: '/articles/create',                    icon: PenSquare,     bar: 'bg-violet-500' },
-        { label: 'Users',          href: '/admin/users',                        icon: Users,         bar: 'bg-blue-500' },
-        { label: 'Categories',     href: '/categories',                         icon: FolderOpen,    bar: 'bg-teal-500' },
-        { label: 'Comments',       href: '/admin/comments',                     icon: MessageSquare, bar: 'bg-amber-500' },
+        { label: 'New Article', ability: 'articles.create',    href: '/articles/create',                    icon: PenSquare,     bar: 'bg-violet-500' },
+        { label: 'Users', ability: 'users.view',          href: '/admin/users',                        icon: Users,         bar: 'bg-blue-500' },
+        { label: 'Categories', ability: 'categories.view',     href: '/categories',                         icon: FolderOpen,    bar: 'bg-teal-500' },
+        { label: 'Comments', ability: 'comments.manage',       href: '/admin/comments',                     icon: MessageSquare, bar: 'bg-amber-500' },
     ];
 
     return (
@@ -194,25 +195,25 @@ export default function Dashboard({ stats, recentArticles, pendingReview, recent
                         <h1 className="text-lg font-bold tracking-tight">Overview</h1>
                         <p className="text-muted-foreground text-xs">News portal at a glance</p>
                     </div>
-                    <Button size="sm" className="h-8 gap-1.5 text-xs" asChild>
+                    {access.includes('articles.create') && <Button size="sm" className="h-8 gap-1.5 text-xs" asChild>
                         <Link href="/articles/create">
                             <PenSquare className="size-3.5" /> New Article
                         </Link>
-                    </Button>
+                    </Button>}
                 </div>
 
                 {/* ── 8 metric tiles in 4+4 ── */}
                 <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                    <Tile label="Total Articles"   value={stats.articles.total}    sub={`${stats.articles.published} published`}  icon={FileText}      bar="bg-violet-500" href="/articles" />
-                    <Tile label="Pending Review"   value={stats.articles.pending}  sub="Awaiting approval"                        icon={Clock}         bar="bg-amber-400"  href="/admin/articles" />
-                    <Tile label="Total Users"      value={stats.users.total}       sub={`${stats.users.active} active`}           icon={Users}         bar="bg-blue-500"   href="/admin/users" />
-                    <Tile label="Pending Comments" value={stats.comments.pending}  sub={`${stats.comments.total} total`}          icon={MessageSquare} bar="bg-rose-500"   href="/admin/comments" />
+                    <Tile label="Total Articles"   value={stats.articles.total}    sub={`${stats.articles.published} published`}  icon={FileText}      bar="bg-violet-500" href={access.includes('articles.view') ? '/articles' : undefined} />
+                    <Tile label="Pending Review"   value={stats.articles.pending}  sub="Awaiting approval"                        icon={Clock}         bar="bg-amber-400"  href={access.includes('articles.view') ? '/admin/articles' : undefined} />
+                    <Tile label="Total Users"      value={stats.users.total}       sub={`${stats.users.active} active`}           icon={Users}         bar="bg-blue-500"   href={access.includes('users.view') ? '/admin/users' : undefined} />
+                    <Tile label="Pending Comments" value={stats.comments.pending}  sub={`${stats.comments.total} total`}          icon={MessageSquare} bar="bg-rose-500"   href={access.includes('comments.manage') ? '/admin/comments' : undefined} />
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                    <Tile label="Categories"   value={stats.categories.total}  sub={`${stats.categories.active} active`}  icon={FolderOpen} bar="bg-teal-500"   href="/categories" />
+                    <Tile label="Categories"   value={stats.categories.total}  sub={`${stats.categories.active} active`}  icon={FolderOpen} bar="bg-teal-500"   href={access.includes('categories.view') ? '/categories' : undefined} />
                     <Tile label="Tags"         value={stats.tags}                                                         icon={Tag}        bar="bg-cyan-500" />
-                    <Tile label="Published"    value={stats.articles.published} sub="Live articles"                       icon={Activity}   bar="bg-emerald-500" href="/articles" />
-                    <Tile label="Drafts"       value={stats.articles.draft}    sub="Unpublished"                          icon={BookOpen}   bar="bg-slate-400"  href="/articles" />
+                    <Tile label="Published"    value={stats.articles.published} sub="Live articles"                       icon={Activity}   bar="bg-emerald-500" href={access.includes('articles.view') ? '/articles' : undefined} />
+                    <Tile label="Drafts"       value={stats.articles.draft}    sub="Unpublished"                          icon={BookOpen}   bar="bg-slate-400"  href={access.includes('articles.view') ? '/articles' : undefined} />
                 </div>
 
                 {/* ── Middle row: dist + categories + actions ── */}
@@ -220,13 +221,13 @@ export default function Dashboard({ stats, recentArticles, pendingReview, recent
 
                     {/* Article distribution */}
                     <Card className="overflow-hidden">
-                        <SectionHead icon={Layers} title="Article Distribution" href="/articles" />
+                        <SectionHead icon={Layers} title="Article Distribution" href={access.includes('articles.view') ? '/articles' : undefined} />
                         <DistBar articles={stats.articles} />
                     </Card>
 
                     {/* Top categories */}
                     <Card className="overflow-hidden">
-                        <SectionHead icon={TrendingUp} title="Top Categories" href="/categories" />
+                        <SectionHead icon={TrendingUp} title="Top Categories" href={access.includes('categories.view') ? '/categories' : undefined} />
                         <div className="space-y-2 px-4 pb-3">
                             {topCategories.length === 0 && (
                                 <p className="text-muted-foreground text-xs">No categories yet.</p>
@@ -258,7 +259,7 @@ export default function Dashboard({ stats, recentArticles, pendingReview, recent
                     <Card className="overflow-hidden">
                         <SectionHead icon={Zap} title="Quick Actions" />
                         <div className="grid grid-cols-3 gap-1.5 px-4 pb-3">
-                            {actions.map(({ label, href, icon: Icon, bar }) => (
+                            {actions.filter(action => access.includes(action.ability)).map(({ label, href, icon: Icon, bar }) => (
                                 <Link key={label} href={href}
                                     className="flex flex-col items-center gap-1.5 rounded-lg border py-2.5 transition hover:bg-muted/60">
                                     <div className={`rounded-md p-1.5 ${bar.replace('-500', '-100').replace('-400', '-100')} dark:opacity-80`}>
@@ -276,7 +277,7 @@ export default function Dashboard({ stats, recentArticles, pendingReview, recent
 
                     {/* Recent articles */}
                     <Card className="overflow-hidden lg:col-span-3">
-                        <SectionHead icon={FileText} title="Recent Articles" href="/articles" />
+                        <SectionHead icon={FileText} title="Recent Articles" href={access.includes('articles.view') ? '/articles' : undefined} />
                         {recentArticles.length === 0 ? (
                             <p className="text-muted-foreground px-4 pb-3 text-xs">No articles yet.</p>
                         ) : (
@@ -309,7 +310,7 @@ export default function Dashboard({ stats, recentArticles, pendingReview, recent
 
                         {/* Pending review */}
                         <Card className="flex-1 overflow-hidden">
-                            <SectionHead icon={AlertCircle} title="Pending Review" href="/admin/articles" count={stats.articles.pending} />
+                            <SectionHead icon={AlertCircle} title="Pending Review" href={access.includes('articles.view') ? '/admin/articles' : undefined} count={stats.articles.pending} />
                             {pendingReview.length === 0 ? (
                                 <div className="flex flex-col items-center gap-1 px-4 py-4 text-center">
                                     <CheckCircle2 className="size-6 text-emerald-400" />
@@ -340,7 +341,7 @@ export default function Dashboard({ stats, recentArticles, pendingReview, recent
 
                         {/* Pending comments */}
                         <Card className="flex-1 overflow-hidden">
-                            <SectionHead icon={MessageSquare} title="Pending Comments" href="/admin/comments" count={stats.comments.pending} />
+                            <SectionHead icon={MessageSquare} title="Pending Comments" href={access.includes('comments.manage') ? '/admin/comments' : undefined} count={stats.comments.pending} />
                             {recentComments.length === 0 ? (
                                 <div className="flex flex-col items-center gap-1 px-4 py-4 text-center">
                                     <CheckCircle2 className="size-6 text-emerald-400" />

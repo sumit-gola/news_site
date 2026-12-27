@@ -17,7 +17,23 @@ class DashboardController extends Controller
 {
     public function index(Request $request): Response|RedirectResponse
     {
-        if (! $request->user()->isAdmin()) {
+        $user = $request->user();
+        if (! $user->hasPermission('analytics.view')) {
+            foreach ([
+                'articles.view' => 'admin.articles.index',
+                'users.view' => 'admin.users.index',
+                'roles.view' => 'admin.roles.index',
+                'comments.manage' => 'admin.comments.index',
+                'pages.manage' => 'pages.index',
+                'categories.view' => 'categories.index',
+                'media.view' => 'admin.media.index',
+                'articles.create' => 'articles.create',
+            ] as $permission => $route) {
+                if ($user->hasPermission($permission)) {
+                    return to_route($route);
+                }
+            }
+
             return redirect()->route('home');
         }
 
@@ -96,11 +112,11 @@ class DashboardController extends Controller
                 ],
                 'tags'       => $totalTags,
             ],
-            'recentArticles' => $recentArticles,
-            'pendingReview'  => $pendingReview,
-            'recentComments' => $recentComments,
-            'topCategories'  => $topCategories,
-            'recentActivity' => $recentActivity,
+            'recentArticles' => $user->hasPermission('articles.view') ? $recentArticles : [],
+            'pendingReview'  => $user->hasPermission('articles.view') ? $pendingReview : [],
+            'recentComments' => $user->hasPermission('comments.manage') ? $recentComments : [],
+            'topCategories'  => $user->hasPermission('categories.view') ? $topCategories : [],
+            'recentActivity' => $user->hasPermission('users.view') ? $recentActivity : [],
         ]);
     }
 }

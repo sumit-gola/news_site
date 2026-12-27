@@ -215,7 +215,7 @@ class CategoryController extends Controller
      */
     public function reorder(Request $request): JsonResponse
     {
-        $this->authorize('update', Category::class);
+        $this->authorize('reorder', Category::class);
 
         $validated = $request->validate([
             'categories' => ['required', 'array'],

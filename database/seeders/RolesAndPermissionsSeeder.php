@@ -4,9 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Permission;
 use App\Models\Role;
-use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
 
 class RolesAndPermissionsSeeder extends Seeder
 {
@@ -35,11 +33,18 @@ class RolesAndPermissionsSeeder extends Seeder
             ['name' => 'articles.approve', 'display_name' => 'Approve Articles', 'group' => 'articles'],
             ['name' => 'articles.publish', 'display_name' => 'Publish Articles', 'group' => 'articles'],
 
+            ['name' => 'articles.edit_own', 'display_name' => 'Edit Own Drafts', 'group' => 'articles'],
+
             // Categories
             ['name' => 'categories.view',   'display_name' => 'View Categories',   'group' => 'categories'],
             ['name' => 'categories.create', 'display_name' => 'Create Categories', 'group' => 'categories'],
             ['name' => 'categories.edit',   'display_name' => 'Edit Categories',   'group' => 'categories'],
             ['name' => 'categories.delete', 'display_name' => 'Delete Categories', 'group' => 'categories'],
+
+            ['name' => 'comments.manage', 'display_name' => 'Manage Comments', 'group' => 'comments'],
+            ['name' => 'pages.manage', 'display_name' => 'Manage Pages', 'group' => 'pages'],
+            ['name' => 'media.view', 'display_name' => 'View Media', 'group' => 'media'],
+            ['name' => 'media.edit', 'display_name' => 'Edit Media', 'group' => 'media'],
 
             // Media
             ['name' => 'media.upload', 'display_name' => 'Upload Media', 'group' => 'media'],
@@ -49,34 +54,17 @@ class RolesAndPermissionsSeeder extends Seeder
             ['name' => 'analytics.view', 'display_name' => 'View Analytics', 'group' => 'analytics'],
         ];
 
-        foreach ($permissions as $perm) {
-            Permission::firstOrCreate(['name' => $perm['name']], $perm);
-        }
-
-        // ── 2. Roles ──────────────────────────────────────────────────────────
         $admin = Role::firstOrCreate(['name' => 'admin'], [
             'display_name' => 'Admin',
-            'description'  => 'Full system access',
-            'color'        => 'red',
+            'description' => 'System administrator',
+            'color' => 'red',
         ]);
 
-        // ── 3. Assign Permissions to Roles ────────────────────────────────────
-
-        // Admin gets everything
-        $admin->syncPermissionsByName(Permission::pluck('name')->all());
-
-        // ── 4. Default Users ──────────────────────────────────────────────────
-        $adminUser = User::firstOrCreate(['email' => 'admin@newsportal.com'], [
-            'name'     => 'Admin User',
-            'password' => Hash::make('password'),
-            'status'   => 'active',
-            'email_verified_at' => now(),
-        ]);
-        if (! $adminUser->email_verified_at) {
-            $adminUser->forceFill(['email_verified_at' => now()])->save();
+        foreach ($permissions as $attributes) {
+            $permission = Permission::firstOrCreate(['name' => $attributes['name']], $attributes);
+            if ($admin->wasRecentlyCreated || $permission->wasRecentlyCreated || in_array($permission->name, Role::ADMIN_REQUIRED, true)) {
+                $admin->permissions()->syncWithoutDetaching([$permission->id]);
+            }
         }
-        $adminUser->syncRoles(['admin']);
-
-        $this->command->info('Roles, permissions and default users seeded successfully.');
     }
 }

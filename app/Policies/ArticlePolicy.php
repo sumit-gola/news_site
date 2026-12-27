@@ -5,11 +5,6 @@ namespace App\Policies;
 use App\Models\Article;
 use App\Models\User;
 
-/**
- * ArticlePolicy — enforces granular authorization for article operations.
- *
- * Article management is restricted to admins.
- */
 class ArticlePolicy
 {
     /**
@@ -17,7 +12,7 @@ class ArticlePolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->isAdmin();
+        return $user->hasPermission('articles.view');
     }
 
     /**
@@ -25,7 +20,7 @@ class ArticlePolicy
      */
     public function view(User $user, Article $article): bool
     {
-        return $user->isAdmin();
+        return $user->hasPermission('articles.view');
     }
 
     /**
@@ -33,7 +28,7 @@ class ArticlePolicy
      */
     public function create(User $user): bool
     {
-        return $user->isAdmin();
+        return $user->hasPermission('articles.create');
     }
 
     /**
@@ -41,7 +36,10 @@ class ArticlePolicy
      */
     public function update(User $user, Article $article): bool
     {
-        return $user->isAdmin();
+        return $user->hasPermission('articles.edit')
+            || ($user->hasPermission('articles.edit_own')
+                && $article->user_id === $user->id
+                && in_array($article->status, ['draft', 'rejected'], true));
     }
 
     /**
@@ -49,7 +47,7 @@ class ArticlePolicy
      */
     public function delete(User $user, Article $article): bool
     {
-        return $user->isAdmin();
+        return $user->hasPermission('articles.delete');
     }
 
     /**
@@ -57,7 +55,7 @@ class ArticlePolicy
      */
     public function submitForApproval(User $user, Article $article): bool
     {
-        return $user->isAdmin();
+        return $this->update($user, $article);
     }
 
     /**
@@ -65,7 +63,7 @@ class ArticlePolicy
      */
     public function approve(User $user, Article $article): bool
     {
-        return $user->isAdmin();
+        return $user->hasPermission('articles.approve') && $user->hasPermission('articles.publish');
     }
 
     /**
@@ -73,7 +71,7 @@ class ArticlePolicy
      */
     public function reject(User $user, Article $article): bool
     {
-        return $user->isAdmin();
+        return $user->hasPermission('articles.approve');
     }
 
     /**
@@ -81,7 +79,7 @@ class ArticlePolicy
      */
     public function publish(User $user, Article $article): bool
     {
-        return $user->isAdmin();
+        return $user->hasPermission('articles.publish');
     }
 
     /**
@@ -89,7 +87,7 @@ class ArticlePolicy
      */
     public function restore(User $user, Article $article): bool
     {
-        return $user->isAdmin();
+        return $user->hasPermission('articles.delete');
     }
 
     /**
@@ -97,6 +95,6 @@ class ArticlePolicy
      */
     public function forceDelete(User $user, Article $article): bool
     {
-        return $user->isAdmin();
+        return $user->hasPermission('articles.delete');
     }
 }
