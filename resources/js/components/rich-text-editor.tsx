@@ -12,7 +12,6 @@ import {
     Code,
     CodeBlock,
     Essentials,
-    FileRepository,
     FindAndReplace,
     FontBackgroundColor,
     FontColor,
@@ -404,12 +403,9 @@ function buildConfig(
         },
         ...(uploadUrl && {
             extraPlugins: [class LaravelImageUpload extends Plugin {
-                static get requires() {
-                    return [FileRepository] as const;
-                }
-
                 init() {
-                    this.editor.plugins.get(FileRepository).createUploadAdapter = (loader) => {
+                    // ImageUpload already loads FileRepository. Reuse its instance across nested npm installs.
+                    this.editor.plugins.get('FileRepository').createUploadAdapter = (loader) => {
                         const controller = new AbortController();
 
                         return {
