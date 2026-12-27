@@ -279,7 +279,7 @@ export default function ShowArticle({ article, comments }: Props) {
                             ) : <span />}
 
                             <div className="flex flex-wrap gap-2">
-                                {permissions?.submit && article.status === 'draft' && (
+                                {permissions?.submit && ['draft', 'rejected'].includes(article.status) && (
                                     <Button onClick={() => action('submit')}>
                                         <Send className="mr-1.5 size-4" />Submit For Review
                                     </Button>

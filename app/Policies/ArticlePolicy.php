@@ -7,94 +7,77 @@ use App\Models\User;
 
 class ArticlePolicy
 {
-    /**
-     * Determine if user can view the article index.
-     */
+    private function withinScope(User $user, Article $article): bool
+    {
+        return $user->isAdmin() || $article->user_id === $user->id;
+    }
+
+    private function ownDraft(User $user, Article $article): bool
+    {
+        return $article->user_id === $user->id
+            && in_array($article->status, ['draft', 'rejected'], true);
+    }
+
     public function viewAny(User $user): bool
     {
-        return $user->hasPermission('articles.view');
+        return $user->hasPermission('articles.view')
+            || $user->hasPermission('articles.view_own')
+            || $user->hasPermission('articles.manage_own');
     }
 
-    /**
-     * Determine if user can view a specific article.
-     */
     public function view(User $user, Article $article): bool
     {
-        return $user->hasPermission('articles.view');
+        return $this->viewAny($user) && ($article->user_id === $user->id
+            || $user->canViewAllArticles());
     }
 
-    /**
-     * Determine if user can create an article.
-     */
     public function create(User $user): bool
     {
-        return $user->hasPermission('articles.create');
+        return $user->hasPermission('articles.create') || $user->hasPermission('articles.manage_own');
     }
 
-    /**
-     * Determine if user can update an article.
-     */
     public function update(User $user, Article $article): bool
     {
-        return $user->hasPermission('articles.edit')
-            || ($user->hasPermission('articles.edit_own')
-                && $article->user_id === $user->id
-                && in_array($article->status, ['draft', 'rejected'], true));
+        return ($this->withinScope($user, $article) && $user->hasPermission('articles.edit'))
+            || ($this->ownDraft($user, $article)
+                && ($user->hasPermission('articles.edit_own') || $user->hasPermission('articles.manage_own')));
     }
 
-    /**
-     * Determine if user can delete an article.
-     */
     public function delete(User $user, Article $article): bool
     {
-        return $user->hasPermission('articles.delete');
+        return ($this->withinScope($user, $article) && $user->hasPermission('articles.delete'))
+            || ($this->ownDraft($user, $article)
+                && ($user->hasPermission('articles.delete_own') || $user->hasPermission('articles.manage_own')));
     }
 
-    /**
-     * Determine if user can submit article for approval.
-     */
     public function submitForApproval(User $user, Article $article): bool
     {
         return $this->update($user, $article);
     }
 
-    /**
-     * Determine if user can approve an article.
-     */
     public function approve(User $user, Article $article): bool
     {
-        return $user->hasPermission('articles.approve') && $user->hasPermission('articles.publish');
+        return $this->reject($user, $article) && $user->hasPermission('articles.publish');
     }
 
-    /**
-     * Determine if user can reject an article.
-     */
     public function reject(User $user, Article $article): bool
     {
-        return $user->hasPermission('articles.approve');
+        return $user->isAdmin() && $user->hasPermission('articles.approve');
     }
 
-    /**
-     * Determine if user can publish an article directly (draft → published).
-     */
     public function publish(User $user, Article $article): bool
     {
-        return $user->hasPermission('articles.publish');
+        return ($this->withinScope($user, $article) && $user->hasPermission('articles.publish'))
+            || ($article->user_id === $user->id && $user->hasPermission('articles.publish_own'));
     }
 
-    /**
-     * Determine if user can restore a deleted article.
-     */
     public function restore(User $user, Article $article): bool
     {
-        return $user->hasPermission('articles.delete');
+        return $this->delete($user, $article);
     }
 
-    /**
-     * Determine if user can permanently delete an article.
-     */
     public function forceDelete(User $user, Article $article): bool
     {
-        return $user->hasPermission('articles.delete');
+        return $user->isAdmin() && $user->hasPermission('articles.delete');
     }
 }

@@ -162,13 +162,13 @@ function CountBadge({ count, color = 'red' }: { count: number; color?: string })
 /* ── Admin Nav ──────────────────────────────────────────────── */
 function AdminNav({ pendingCommentsCount }: { pendingCommentsCount: number }) {
     const { url } = usePage();
-    const { access } = usePage<{ access: string[] }>().props;
+    const { access, articleAccess } = usePage<{ access: string[]; articleAccess: { view: boolean; all: boolean } }>().props;
     const [commentsOpen, setCommentsOpen] = React.useState(url.startsWith('/admin/comments'));
 
     const items = [
         { title: 'User Management', ability: 'users.view',     href: '/admin/users',             icon: Users      },
         { title: 'Roles & Permissions', ability: 'roles.view', href: '/admin/roles',             icon: Shield     },
-        { title: 'Articles', ability: 'articles.view',            href: '/admin/articles',          icon: Newspaper  },
+        { title: articleAccess.all ? 'Articles' : 'My Articles', ability: 'articles.view',            href: '/admin/articles',          icon: Newspaper  },
         { title: 'Pages', ability: 'pages.manage',               href: '/pages',                   icon: FileText   },
         { title: 'Categories', ability: 'categories.view',          href: '/categories',              icon: BookOpen   },
         { title: 'Media Library', ability: 'media.view',       href: '/admin/media',             icon: HardDrive  },
@@ -192,7 +192,7 @@ function AdminNav({ pendingCommentsCount }: { pendingCommentsCount: number }) {
                 />
             </SidebarGroupLabel>
             <SidebarMenu className="gap-0.5">
-                {items.filter(item => !item.ability || access.includes(item.ability)).map((item) => (
+                {items.filter(item => item.ability === 'articles.view' ? articleAccess.view : !item.ability || access.includes(item.ability)).map((item) => (
                     <SidebarMenuItem key={item.title}>
                         <SidebarMenuButton
                             asChild

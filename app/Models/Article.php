@@ -105,6 +105,11 @@ class Article extends Model
         return $query->where('status', 'rejected');
     }
 
+    public function scopeManagedBy($query, User $user)
+    {
+        return $user->canViewAllArticles() ? $query : $query->byAuthor($user->id);
+    }
+
     public function scopeByAuthor($query, $userId)
     {
         return $query->where('user_id', $userId);

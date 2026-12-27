@@ -25,6 +25,7 @@ class RoleController extends Controller
             'roles' => $roles,
             'manageable' => $roles->filter(fn (Role $role) => auth()->user()->canDelegate($role))->values()->modelKeys(),
             'permissions' => Permission::grouped(),
+            'adminNames' => Role::ADMIN_NAMES,
             'adminRequired' => Role::ADMIN_REQUIRED,
         ]);
     }
@@ -43,7 +44,7 @@ class RoleController extends Controller
             'permissions.*'=> ['string', 'exists:permissions,name'],
         ]);
 
-        abort_unless($validated['name'] !== 'admin'
+        abort_unless(! in_array($validated['name'], Role::ADMIN_NAMES, true)
             && ! array_diff($validated['permissions'] ?? [], $request->user()->permissionNames()), 403);
         $role = Role::create([
             'name'         => $validated['name'],
@@ -99,7 +100,7 @@ class RoleController extends Controller
      */
     public function destroy(Role $role): RedirectResponse
     {
-        if ($role->name === 'admin') {
+        if (in_array($role->name, Role::ADMIN_NAMES, true)) {
             return back()->with('error', 'Cannot delete system roles.');
         }
 

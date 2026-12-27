@@ -47,7 +47,7 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
     public function canDelegate(Role $role): bool
     {
         return ! in_array($role->name, Role::RETIRED_NAMES, true)
-            && ($role->name !== 'admin' || $this->isAdmin())
+            && (! in_array($role->name, Role::ADMIN_NAMES, true) || $this->isAdmin())
             && ! array_diff($role->permissions->pluck('name')->all(), $this->permissionNames());
     }
 
@@ -173,7 +173,12 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
      */
     public function isAdmin(): bool
     {
-        return $this->hasRole('admin');
+        return $this->hasRole(Role::ADMIN_NAMES);
+    }
+
+    public function canViewAllArticles(): bool
+    {
+        return $this->isAdmin() && $this->hasPermission('articles.view');
     }
 
     /**

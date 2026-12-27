@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Plus, Search, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -39,6 +39,7 @@ const statusTone: Record<string, 'default' | 'secondary' | 'destructive' | 'outl
 };
 
 export default function ArticleIndex({ articles, filters, statuses, summary, authors, categories, tags }: Props) {
+    const { articleAccess } = usePage<{ articleAccess: { create: boolean; all: boolean } }>().props;
     const applyFilter = (next: Partial<Filters>) => {
         router.get('/articles', { ...filters, ...next }, { preserveState: true, preserveScroll: true, replace: true });
     };
@@ -62,12 +63,12 @@ export default function ArticleIndex({ articles, filters, statuses, summary, aut
                         <h1 className="text-2xl font-bold tracking-tight">Article CMS</h1>
                         <p className="text-muted-foreground text-sm">Manage drafts, approval workflow, and published stories.</p>
                     </div>
-                    <Button asChild>
+                    {articleAccess.create && <Button asChild>
                         <Link href="/articles/create">
                             <Plus className="mr-1.5 size-4" />
                             New Article
                         </Link>
-                    </Button>
+                    </Button>}
                 </div>
 
                 <div className="grid gap-4 md:grid-cols-5">
@@ -98,7 +99,7 @@ export default function ArticleIndex({ articles, filters, statuses, summary, aut
                             </div>
                         </div>
 
-                        <div>
+                        {articleAccess.all && <div>
                             <Label htmlFor="author_id">Author</Label>
                             <select
                                 id="author_id"
@@ -111,7 +112,7 @@ export default function ArticleIndex({ articles, filters, statuses, summary, aut
                                     <option key={author.id} value={String(author.id)}>{author.name}</option>
                                 ))}
                             </select>
-                        </div>
+                        </div>}
 
                         <div>
                             <Label htmlFor="status">Status</Label>

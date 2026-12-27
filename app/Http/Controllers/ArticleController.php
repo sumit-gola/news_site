@@ -35,7 +35,7 @@ class ArticleController extends Controller
 
         /** @var User $user */
         $user = $request->user();
-        $query = Article::query();
+        $query = Article::managedBy($user);
 
         // Role-based filtering
         $this->applyListingFilters($query, $request);
@@ -56,7 +56,7 @@ class ArticleController extends Controller
             'filters'    => $request->only(['search', 'status', 'author_id', 'category_id', 'tag_id']),
             'statuses'   => ['draft', 'pending', 'published', 'rejected'],
             'summary'    => $summary,
-            'authors'    => User::whereHas('articles')->orderBy('name')->get(['id', 'name']),
+            'authors' => User::when(! $user->canViewAllArticles(), fn ($q) => $q->whereKey($user->id))->whereHas('articles')->orderBy('name')->get(['id', 'name']),
             'categories' => Category::active()->with('children')->orderBy('order')->get(),
             'tags'       => Tag::orderBy('name')->get(['id', 'name', 'slug']),
         ]);
@@ -72,7 +72,7 @@ class ArticleController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        $query = $this->applyListingFilters(Article::query(), $request)
+        $query = $this->applyListingFilters(Article::managedBy($user), $request)
             ->when($request->from_date, fn ($builder) => $builder->whereDate('updated_at', '>=', $request->from_date))
             ->when($request->to_date, fn ($builder) => $builder->whereDate('updated_at', '<=', $request->to_date));
 
@@ -103,7 +103,7 @@ class ArticleController extends Controller
             'filters'    => $request->only(['search', 'status', 'author_id', 'category_id', 'tag_id', 'from_date', 'to_date', 'sort', 'per_page']),
             'statuses'   => ['draft', 'pending', 'published', 'rejected'],
             'summary'    => $summary,
-            'authors'    => User::orderBy('name')->get(['id', 'name']),
+            'authors' => User::when(! $user->canViewAllArticles(), fn ($q) => $q->whereKey($user->id))->orderBy('name')->get(['id', 'name']),
             'categories' => Category::active()->orderBy('order')->get(['id', 'name']),
             'tags'       => Tag::orderBy('name')->get(['id', 'name', 'slug']),
         ]);
@@ -205,7 +205,7 @@ class ArticleController extends Controller
         ActivityLog::record('created', 'created', $article);
 
         if (! $user->can('update', $article)) {
-            return to_route($user->hasPermission('articles.view') ? 'articles.index' : 'dashboard')->with('success', 'Draft saved.');
+            return to_route($user->can('viewAny', Article::class) ? 'articles.index' : 'dashboard')->with('success', 'Draft saved.');
         }
 
         return redirect()->route('articles.edit', $article)->with('success', 'Article created successfully. Edit and submit for review.');
@@ -242,7 +242,7 @@ class ArticleController extends Controller
             ]) : [];
 
         return Inertia::render('articles/Show', [
-            'article'  => $article->load(['author:id,name', 'meta', 'categories', 'tags', 'approvedBy:id,name']),
+            'article'  => $this->serializeArticleForManagement($article->load(['author:id,name', 'meta', 'categories', 'tags', 'approvedBy:id,name']), auth()->user()),
             'comments' => $comments,
         ]);
     }
@@ -323,8 +323,8 @@ class ArticleController extends Controller
     {
         $this->authorize('submitForApproval', $article);
 
-        if (!$article->isDraft()) {
-            return back()->with('error', 'Only draft articles can be submitted.');
+        if (! in_array($article->status, ['draft', 'rejected'], true)) {
+            return back()->with('error', 'Only drafts and rejected articles can be submitted.');
         }
 
         if (!$article->categories()->exists()) {
@@ -382,7 +382,7 @@ class ArticleController extends Controller
     }
 
     /**
-     * Publish a draft or rejected article (Admin only).
+     * Publish an authorized article.
      */
     public function publish(Request $request, Article $article)
     {

@@ -20,6 +20,8 @@ class DashboardController extends Controller
         $user = $request->user();
         if (! $user->hasPermission('analytics.view')) {
             foreach ([
+                'articles.manage_own' => 'admin.articles.index',
+                'articles.view_own' => 'admin.articles.index',
                 'articles.view' => 'admin.articles.index',
                 'users.view' => 'admin.users.index',
                 'roles.view' => 'admin.roles.index',
@@ -38,11 +40,11 @@ class DashboardController extends Controller
         }
 
         // Article stats
-        $totalArticles     = Article::count();
-        $publishedArticles = Article::where('status', 'published')->count();
-        $pendingArticles   = Article::where('status', 'pending')->count();
-        $draftArticles     = Article::where('status', 'draft')->count();
-        $rejectedArticles  = Article::where('status', 'rejected')->count();
+        $totalArticles     = Article::managedBy($user)->count();
+        $publishedArticles = Article::managedBy($user)->where('status', 'published')->count();
+        $pendingArticles   = Article::managedBy($user)->where('status', 'pending')->count();
+        $draftArticles     = Article::managedBy($user)->where('status', 'draft')->count();
+        $rejectedArticles  = Article::managedBy($user)->where('status', 'rejected')->count();
 
         // User stats
         $totalUsers  = User::count();
@@ -58,13 +60,13 @@ class DashboardController extends Controller
         $totalTags        = Tag::count();
 
         // Recent articles (last 8)
-        $recentArticles = Article::with(['author:id,name', 'categories:id,name'])
+        $recentArticles = Article::managedBy($user)->with(['author:id,name', 'categories:id,name'])
             ->latest()
             ->take(8)
             ->get(['id', 'title', 'slug', 'status', 'user_id', 'published_at', 'created_at']);
 
         // Pending articles for review (last 5)
-        $pendingReview = Article::with(['author:id,name'])
+        $pendingReview = Article::managedBy($user)->with(['author:id,name'])
             ->where('status', 'pending')
             ->latest()
             ->take(5)
@@ -78,7 +80,7 @@ class DashboardController extends Controller
             ->get(['id', 'body', 'status', 'guest_name', 'user_id', 'article_id', 'created_at']);
 
         // Top categories by article count
-        $topCategories = Category::withCount(['articles' => fn ($q) => $q->where('status', 'published')])
+        $topCategories = Category::withCount(['articles' => fn ($q) => $q->managedBy($user)->where('status', 'published')])
             ->orderByDesc('articles_count')
             ->take(5)
             ->get(['id', 'name', 'slug', 'color']);
@@ -112,8 +114,8 @@ class DashboardController extends Controller
                 ],
                 'tags'       => $totalTags,
             ],
-            'recentArticles' => $user->hasPermission('articles.view') ? $recentArticles : [],
-            'pendingReview'  => $user->hasPermission('articles.view') ? $pendingReview : [],
+            'recentArticles' => $user->can('viewAny', Article::class) ? $recentArticles : [],
+            'pendingReview'  => $user->can('viewAny', Article::class) ? $pendingReview : [],
             'recentComments' => $user->hasPermission('comments.manage') ? $recentComments : [],
             'topCategories'  => $user->hasPermission('categories.view') ? $topCategories : [],
             'recentActivity' => $user->hasPermission('users.view') ? $recentActivity : [],

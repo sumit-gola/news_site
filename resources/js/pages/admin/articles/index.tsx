@@ -61,7 +61,7 @@ type Props = {
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Dashboard', href: '/dashboard' },
-    { title: 'Admin', href: '/admin/users' },
+    { title: 'Dashboard', href: '/dashboard' },
     { title: 'Articles', href: '/admin/articles' },
 ];
 
@@ -92,10 +92,12 @@ export default function AdminArticleIndex({
     const [showFilters, setShowFilters] = useState(
         !!(filters.author_id || filters.category_id || filters.tag_id || filters.from_date || filters.to_date)
     );
-    const { access } = usePage<{ access: string[] }>().props;
-    const canPublish = access.includes('articles.publish');
-    const canApprove = access.includes('articles.approve');
     const [selected, setSelected]       = useState<number[]>([]);
+    const { articleAccess } = usePage<{ articleAccess: { create: boolean; all: boolean } }>().props;
+    const selectedRows = articles.data.filter(row => selected.includes(row.id));
+    const canPublish = selectedRows.length > 0 && selectedRows.every(row => row.permissions?.publish);
+    const canApprove = selectedRows.length > 0 && selectedRows.every(row => row.permissions?.reject);
+    const canDelete = selectedRows.length > 0 && selectedRows.every(row => row.permissions?.delete);
     const searchRef                     = useRef<HTMLInputElement>(null);
 
     const go = (next: Partial<Filters>) =>
@@ -168,12 +170,12 @@ export default function AdminArticleIndex({
                 {/* ─── TOP BAR ─────────────────────────────────────────────── */}
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <h1 className="text-xl font-bold tracking-tight">Article Management</h1>
+                        <h1 className="text-xl font-bold tracking-tight">{articleAccess.all ? 'Article Management' : 'My Articles'}</h1>
                         <p className="text-muted-foreground mt-0.5 text-xs">
                             {summary.total.toLocaleString()} total · {publishedPct}% published
                         </p>
                     </div>
-                    {access.includes('articles.create') && <Button asChild size="sm" className="h-8 gap-1.5 text-xs">
+                    {articleAccess.create && <Button asChild size="sm" className="h-8 gap-1.5 text-xs">
                         <Link href="/articles/create">
                             <Plus className="size-3.5" /> New Article
                         </Link>
@@ -305,7 +307,7 @@ export default function AdminArticleIndex({
                     {/* Expanded filters */}
                     {showFilters && (
                         <div className="grid gap-2 border-t px-3 py-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-                            <FilterSelect label="Author"   value={filters.author_id ?? ''}   onChange={(v) => go({ author_id: v || undefined })}   options={authors.map((a) => ({ value: String(a.id), label: a.name }))}     placeholder="All authors" />
+                            {articleAccess.all && <FilterSelect label="Author"   value={filters.author_id ?? ''}   onChange={(v) => go({ author_id: v || undefined })}   options={authors.map((a) => ({ value: String(a.id), label: a.name }))}     placeholder="All authors" />}
                             <FilterSelect label="Category" value={filters.category_id ?? ''} onChange={(v) => go({ category_id: v || undefined })} options={categories.map((c) => ({ value: String(c.id), label: c.name }))} placeholder="All categories" />
                             <FilterSelect label="Tag"      value={filters.tag_id ?? ''}      onChange={(v) => go({ tag_id: v || undefined })}      options={tags.map((t) => ({ value: String(t.id), label: t.name }))}       placeholder="All tags" />
                             <div>
@@ -362,7 +364,7 @@ export default function AdminArticleIndex({
                                         <Globe2 className="size-3" /> Publish
                                     </button>
                                     <button
-                                        disabled={!access.includes('articles.delete')} onClick={bulkDelete}
+                                        disabled={!canDelete} onClick={bulkDelete}
                                         className="flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium text-red-500 hover:bg-red-50 transition-colors"
                                     >
                                         <Trash2 className="size-3" /> Delete
@@ -692,7 +694,7 @@ function ArticleRow({
                         <DropdownMenuContent align="end" className="w-48">
                             <DropdownMenuItem asChild>
                                 <Link href={`/articles/${article.id}`} className="flex items-center gap-2 text-xs">
-                                    <Eye className="size-3.5" /> View on Site
+                                    <Eye className="size-3.5" /> View Article
                                 </Link>
                             </DropdownMenuItem>
                             {article.permissions?.update && <DropdownMenuItem asChild>
@@ -701,6 +703,11 @@ function ArticleRow({
                                 </Link>
                             </DropdownMenuItem>}
 
+                            {article.permissions?.submit && ['draft', 'rejected'].includes(article.status) && (
+                                <DropdownMenuItem onClick={() => router.post(`/articles/${article.id}/submit`)} className="text-xs">
+                                    Submit for review
+                                </DropdownMenuItem>
+                            )}
                             {article.permissions?.publish && article.status !== 'published' && (
                                 <>
                                     <DropdownMenuSeparator />

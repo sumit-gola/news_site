@@ -174,6 +174,9 @@ function RoleFormModal({
                     {/* Permissions grouped by category */}
                     <div className="grid gap-2">
                         <Label>Permissions</Label>
+                        <p className="text-muted-foreground text-xs">
+                            Manage Own Articles lets authors create and view their articles, edit or delete drafts and rejected articles, and submit drafts for review. Publishing requires a separate permission. Only administrators and superadmins can manage articles by other authors.
+                        </p>
                         <div className="border rounded-lg max-h-64 overflow-y-auto">
                             {Object.entries(permissions).map(([group, perms]) => (
                                 <div key={group} className="border-b last:border-b-0 p-3">
@@ -191,7 +194,7 @@ function RoleFormModal({
                                                     checked={data.permissions.includes(perm.name)}
                                                     onCheckedChange={() => togglePermission(perm.name)}
                                                 />
-                                                <span className="text-sm">{perm.display_name}</span>
+                                                <span className="text-sm">{perm.name === 'articles.edit' ? 'Edit Articles' : perm.display_name}</span>
                                             </label>
                                         ))}
                                     </div>
@@ -274,7 +277,7 @@ interface PageProps {
 }
 
 export default function RolesIndex({ roles, permissions }: PageProps) {
-    const { access, manageable } = usePage<{ access: string[]; manageable: number[] }>().props;
+    const { access, manageable, adminNames } = usePage<{ access: string[]; adminNames: string[]; manageable: number[] }>().props;
     const { props } = usePage<{ flash: { success?: string; error?: string } }>();
 
     React.useEffect(() => {
@@ -358,7 +361,7 @@ export default function RolesIndex({ roles, permissions }: PageProps) {
                                                 <DropdownMenuItem
                                                     className="text-destructive focus:text-destructive"
                                                     onClick={() => setDeleteRole(role)}
-                                                    disabled={role.name === 'admin' || role.users_count > 0 || !access.includes('roles.delete') || !manageable.includes(role.id)}
+                                                    disabled={adminNames.includes(role.name) || role.users_count > 0 || !access.includes('roles.delete') || !manageable.includes(role.id)}
                                                 >
                                                     <Trash2 className="mr-2 size-4" />
                                                     Delete

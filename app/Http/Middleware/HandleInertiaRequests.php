@@ -50,6 +50,11 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            'articleAccess' => [
+                'view' => $user?->can('viewAny', \App\Models\Article::class) ?? false,
+                'create' => $user?->can('create', \App\Models\Article::class) ?? false,
+                'all' => $user?->canViewAllArticles() ?? false,
+            ],
             'access' => $user?->permissionNames() ?? [],
             'auth' => [
                 'user' => $user,

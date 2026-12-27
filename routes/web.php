@@ -34,8 +34,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified'])->group(
     Route::delete('roles/{role}', [RoleController::class, 'destroy'])->middleware(\App\Http\Middleware\ManageAccess::class)->middleware('permission:roles.delete')->name('roles.destroy');
 
     // Admin publishing shortcut
-    Route::get('articles', [ArticleController::class, 'adminIndex'])->middleware('permission:articles.view')->name('articles.index');
-    Route::patch('articles/bulk-action', [ArticleController::class, 'bulkAction'])->middleware('permission:articles.approve,articles.publish,articles.delete')->name('articles.bulk-action');
+    Route::get('articles', [ArticleController::class, 'adminIndex'])->name('articles.index');
+    Route::patch('articles/bulk-action', [ArticleController::class, 'bulkAction'])->middleware('permission:articles.approve,articles.publish,articles.delete,articles.manage_own,articles.delete_own,articles.publish_own')->name('articles.bulk-action');
     Route::post('articles/{article}/publish', [ArticleController::class, 'publish'])->name('articles.publish');
 
     // Comment Management
@@ -86,7 +86,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('pages/{page:slug}/unpublish', [PageController::class, 'unpublish'])->name('pages.unpublish');
 
     // ── Article Management ──
-    Route::get('articles', [ArticleController::class, 'index'])->middleware('permission:articles.view')->name('articles.index');
+    Route::get('articles', [ArticleController::class, 'index'])->name('articles.index');
     Route::get('articles/create', [ArticleController::class, 'create'])->name('articles.create');
     Route::post('articles/preview', [ArticleController::class, 'preview'])->name('articles.preview');
     Route::post('articles', [ArticleController::class, 'store'])->name('articles.store');

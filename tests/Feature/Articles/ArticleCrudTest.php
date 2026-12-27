@@ -222,6 +222,89 @@ class ArticleCrudTest extends TestCase
         $this->assertDatabaseHas('articles', ['id' => $article->id, 'status' => 'published']);
     }
 
+    public function test_authors_only_see_their_own_articles_and_counts(): void
+    {
+        $author = User::factory()->create();
+        $author->assignRole('author');
+        $own = $this->createArticle(['user_id' => $author->id]);
+        $other = $this->createArticle();
+        $this->actingAs($author)->get('/dashboard')->assertRedirect('/admin/articles');
+        foreach (['/articles', '/admin/articles'] as $path) {
+            $this->get($path)->assertOk()->assertInertia(fn ($page) => $page
+                ->where('summary.total', 1)->where('articles.total', 1)
+                ->where('articles.data.0.id', $own->id)->has('authors', 1)
+                ->where('authors.0.id', $author->id));
+            $this->get($path.'?author_id='.$other->user_id)
+                ->assertInertia(fn ($page) => $page->where('articles.total', 0));
+        }
+        $this->get("/articles/{$own->id}")->assertOk();
+        $this->get("/articles/{$own->id}/edit")->assertOk();
+        $this->post("/admin/articles/{$own->id}/publish")->assertForbidden();
+        $this->delete("/articles/{$own->id}")->assertRedirect();
+        $this->assertSoftDeleted($own);
+    }
+
+    public function test_even_broad_permissions_cannot_cross_author_boundaries(): void
+    {
+        $user = User::factory()->create();
+        $user->permissions()->sync(\App\Models\Permission::where('group', 'articles')->pluck('id'));
+        $own = $this->createArticle(['user_id' => $user->id]);
+        $other = $this->createArticle();
+        $this->actingAs($user);
+        $url = "/articles/{$other->id}";
+        $this->get($url)->assertForbidden();
+        $this->get("$url/edit")->assertForbidden();
+        $this->post("$url/preview")->assertForbidden();
+        $this->put($url, [])->assertForbidden();
+        $this->delete($url)->assertForbidden();
+        foreach (['submit', 'approve', 'reject'] as $action) {
+            $this->post("$url/$action")->assertForbidden();
+        }
+        $this->post("/admin$url/publish")->assertForbidden();
+        foreach (['delete', 'publish', 'approve', 'reject', 'pending', 'draft'] as $action) {
+            $this->patch('/admin/articles/bulk-action', [
+                'action' => $action, 'ids' => [$own->id, $other->id],
+            ])->assertForbidden();
+        }
+        $this->assertDatabaseCount('articles', 2);
+        expect($own->fresh()->status)->toBe('draft');
+        $this->post("/admin/articles/{$own->id}/publish")->assertRedirect();
+        expect($own->fresh()->status)->toBe('published');
+    }
+
+    public function test_author_creation_ignores_supplied_ownership_and_allows_review(): void
+    {
+        $author = User::factory()->create();
+        $author->assignRole('author');
+        $category = Category::create(['name' => 'News', 'slug' => 'news']);
+        $this->actingAs($author)->post('/articles', [
+            'title' => 'Author draft', 'content' => 'Original article body for review.',
+            'user_id' => $this->admin->id, 'category_ids' => [$category->id],
+        ])->assertSessionHasNoErrors();
+        $article = Article::firstOrFail();
+        expect($article->user_id)->toBe($author->id);
+        $this->post("/articles/{$article->id}/submit")->assertRedirect();
+        expect($article->fresh()->status)->toBe('pending');
+        $this->delete("/articles/{$article->id}")->assertForbidden();
+        $this->post("/articles/{$article->id}/approve")->assertForbidden();
+    }
+
+    public function test_admin_and_super_admin_can_manage_other_authors(): void
+    {
+        $other = $this->createArticle(['user_id' => User::factory()->create()->id]);
+        foreach (Role::ADMIN_NAMES as $name) {
+            $role = Role::firstOrCreate(['name' => $name], ['display_name' => $name]);
+            $role->syncPermissionsByName(['articles.view', 'articles.edit', 'articles.delete', 'articles.publish', 'articles.approve']);
+            $user = User::factory()->create();
+            $user->assignRole($name);
+            $this->actingAs($user)->get('/admin/articles')->assertInertia(fn ($page) => $page
+                ->where('articles.data.0.id', $other->id));
+            foreach (['view', 'update', 'delete', 'publish', 'approve', 'reject'] as $ability) {
+                expect($user->can($ability, $other))->toBeTrue();
+            }
+        }
+    }
+
     private function createArticle(array $attributes = []): Article
     {
         return Article::create(array_replace([

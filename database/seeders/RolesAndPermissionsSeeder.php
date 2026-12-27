@@ -33,6 +33,10 @@ class RolesAndPermissionsSeeder extends Seeder
             ['name' => 'articles.approve', 'display_name' => 'Approve Articles', 'group' => 'articles'],
             ['name' => 'articles.publish', 'display_name' => 'Publish Articles', 'group' => 'articles'],
 
+            ['name' => 'articles.manage_own', 'display_name' => 'Manage Own Articles', 'group' => 'articles'],
+            ['name' => 'articles.view_own', 'display_name' => 'View Own Articles', 'group' => 'articles'],
+            ['name' => 'articles.delete_own', 'display_name' => 'Delete Own Drafts', 'group' => 'articles'],
+            ['name' => 'articles.publish_own', 'display_name' => 'Publish Own Articles', 'group' => 'articles'],
             ['name' => 'articles.edit_own', 'display_name' => 'Edit Own Drafts', 'group' => 'articles'],
 
             // Categories
@@ -60,11 +64,28 @@ class RolesAndPermissionsSeeder extends Seeder
             'color' => 'red',
         ]);
 
+        $installArticleAccess = ! Permission::where('name', 'articles.manage_own')->exists();
         foreach ($permissions as $attributes) {
             $permission = Permission::firstOrCreate(['name' => $attributes['name']], $attributes);
             if ($admin->wasRecentlyCreated || $permission->wasRecentlyCreated || in_array($permission->name, Role::ADMIN_REQUIRED, true)) {
                 $admin->permissions()->syncWithoutDetaching([$permission->id]);
             }
+        }
+
+        if ($installArticleAccess) {
+            $articleIds = Permission::where('group', 'articles')->pluck('id');
+            foreach (Role::whereIn('name', Role::ADMIN_NAMES)->get() as $role) {
+                $role->permissions()->syncWithoutDetaching($articleIds);
+            }
+        }
+
+        $author = Role::firstOrCreate(['name' => 'author'], [
+            'display_name' => 'Author',
+            'description' => 'Create and submit own drafts for review.',
+            'color' => 'blue',
+        ]);
+        if ($author->wasRecentlyCreated) {
+            $author->syncPermissionsByName(['articles.manage_own']);
         }
     }
 }
