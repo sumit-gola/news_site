@@ -5,12 +5,17 @@ namespace Database\Seeders;
 use App\Models\Permission;
 use App\Models\Role;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class RolesAndPermissionsSeeder extends Seeder
 {
     public function run(): void
     {
-        // ── 1. Permissions ────────────────────────────────────────────────────
+        DB::transaction(fn () => $this->seedRolesAndPermissions());
+    }
+
+    private function seedRolesAndPermissions(): void
+    {
         $permissions = [
             // Users
             ['name' => 'users.view',   'display_name' => 'View Users',   'group' => 'users'],
@@ -64,13 +69,30 @@ class RolesAndPermissionsSeeder extends Seeder
             'color' => 'red',
         ]);
 
+        // Reuse either supported spelling on existing installations.
+        $superAdmin = Role::whereIn('name', ['super_admin', 'superadmin'])->first()
+            ?? Role::create([
+                'name' => 'super_admin',
+                'display_name' => 'Super Admin',
+                'description' => 'Full access to all application features.',
+                'color' => 'purple',
+            ]);
+
         $installArticleAccess = ! Permission::where('name', 'articles.manage_own')->exists();
+        $adminIds = [];
+        $superAdminIds = [];
         foreach ($permissions as $attributes) {
             $permission = Permission::firstOrCreate(['name' => $attributes['name']], $attributes);
             if ($admin->wasRecentlyCreated || $permission->wasRecentlyCreated || in_array($permission->name, Role::ADMIN_REQUIRED, true)) {
-                $admin->permissions()->syncWithoutDetaching([$permission->id]);
+                $adminIds[] = $permission->id;
+            }
+            if ($superAdmin->wasRecentlyCreated || $permission->wasRecentlyCreated) {
+                $superAdminIds[] = $permission->id;
             }
         }
+
+        $admin->permissions()->syncWithoutDetaching($adminIds);
+        $superAdmin->permissions()->syncWithoutDetaching($superAdminIds);
 
         if ($installArticleAccess) {
             $articleIds = Permission::where('group', 'articles')->pluck('id');
