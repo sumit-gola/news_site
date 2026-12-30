@@ -23,15 +23,19 @@ test('inactive users cannot log in or continue a session', function () {
     $this->assertGuest();
 });
 
-test('verified accounts need the specific permission for each operation', function () {
+test('accounts need the specific permission for each operation', function () {
     $this->role->syncPermissionsByName(['users.view']);
     $this->actingAs($this->reader)->get('/admin/users')->assertOk();
     $this->get('/admin/roles')->assertForbidden();
     $this->post('/admin/users', [])->assertForbidden();
     $this->reader->permissions()->attach(Permission::where('name', 'roles.view')->firstOrFail());
     $this->actingAs($this->reader->fresh())->get('/admin/roles')->assertOk();
+});
+
+test('admins can access user management without email verification', function () {
     $this->admin->forceFill(['email_verified_at' => null])->save();
-    $this->actingAs($this->admin)->get('/admin/users')->assertRedirect(route('verification.notice'));
+    $this->actingAs($this->admin)->get('/admin/users')->assertOk();
+    $this->get('/email/verify')->assertNotFound();
 });
 
 test('self deletion and deactivation are blocked including mixed bulk selections', function () {

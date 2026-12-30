@@ -13,11 +13,11 @@ use App\Http\Controllers\PageController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('dashboard', [DashboardController::class, 'index'])
-    ->middleware(['auth', 'verified'])
+    ->middleware(['auth'])
     ->name('dashboard');
 
 // ── Admin Routes ──────────────────────────────────────────────────────────────
-Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified'])->group(function () {
+Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () {
 
     // User Management
     Route::get('users', [UserController::class, 'index'])->middleware('permission:users.view')->name('users.index');
@@ -59,7 +59,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified'])->group(
 });
 
 // Editorial routes
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth'])->group(function () {
 
     // ── Category Management ──
     Route::get('categories', [CategoryController::class, 'index'])->middleware('permission:categories.view')->name('categories.index');
@@ -102,4 +102,4 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
 require __DIR__.'/settings.php';
 
-Route::middleware(['auth', 'verified'])->get('/api/media', [ApiMediaController::class, 'index'])->middleware('permission:media.view')->name('api.media.index');
+Route::middleware(['auth'])->get('/api/media', [ApiMediaController::class, 'index'])->middleware('permission:media.view')->name('api.media.index');
