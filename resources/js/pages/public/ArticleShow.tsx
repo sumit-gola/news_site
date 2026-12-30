@@ -1,6 +1,7 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { Clock, Eye, Calendar, User, Tag, Share2, Link2, ArrowLeft } from 'lucide-react';
+import { Clock, Eye, Calendar, User, Tag, ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
+import ShareButtons from '@/components/public/ShareButtons';
 import CommentSection, { type CommentItem } from '@/components/comments/CommentSection';
 import PublicLayout from '@/layouts/public-layout';
 import type { Article, ArticleCard, Category } from '@/types';
@@ -55,57 +56,6 @@ function RelatedCard({ article }: { article: ArticleCard }) {
                 <p className="mt-1 text-xs text-gray-400">{timeAgo(article.published_at)}</p>
             )}
         </Link>
-    );
-}
-
-function ShareButtons({ title, url }: { title: string; url: string }) {
-    const [copied, setCopied] = useState(false);
-
-    const copyLink = () => {
-        navigator.clipboard.writeText(url).then(() => {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 2000);
-        });
-    };
-
-    const fbUrl   = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`;
-    const twUrl   = `https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encodeURIComponent(url)}`;
-
-    return (
-        <div className="flex items-center gap-2">
-            <span className="flex items-center gap-1.5 text-sm font-medium text-gray-600 dark:text-gray-400">
-                <Share2 className="size-4" />
-                Share
-            </span>
-            <a
-                href={fbUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex size-8 items-center justify-center rounded-full bg-[#1877f2] text-white transition hover:opacity-80"
-            >
-                <svg className="size-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M22 12a10 10 0 1 0-11.563 9.875v-6.988H7.9V12h2.537V9.797c0-2.506 1.493-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.887h-2.33V21.875A10.005 10.005 0 0 0 22 12z" />
-                </svg>
-            </a>
-            <a
-                href={twUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex size-8 items-center justify-center rounded-full bg-[#1da1f2] text-white transition hover:opacity-80"
-            >
-                <svg className="size-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.737-8.835L1.254 2.25H8.08l4.253 5.622 5.912-5.622Zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-                </svg>
-            </a>
-            <button
-                onClick={copyLink}
-                className="flex size-8 items-center justify-center rounded-full bg-gray-200 text-gray-700 transition hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
-                title="Copy link"
-            >
-                <Link2 className="size-4" />
-            </button>
-            {copied && <span className="text-xs text-green-600 dark:text-green-400">Copied!</span>}
-        </div>
     );
 }
 
@@ -224,7 +174,7 @@ export default function ArticleShow({ article, related, trending, comments, comm
 
                         {/* Share (top) */}
                         <div className="mt-4">
-                            <ShareButtons title={article.title} url={pageUrl} />
+                            <ShareButtons title={article.title} url={article.meta?.canonical_url || pageUrl} />
                             <button
                                 onClick={toggleBookmark}
                                 className={`mt-3 rounded-full px-3 py-1.5 text-xs font-semibold transition ${bookmarked ? 'bg-red-600 text-white' : 'border border-gray-300 text-gray-600 hover:border-red-400 hover:text-red-600 dark:border-gray-700 dark:text-gray-300'}`}
@@ -259,7 +209,7 @@ export default function ArticleShow({ article, related, trending, comments, comm
 
                         {/* Share (bottom) */}
                         <div className="mt-6 border-t border-gray-200 pt-6 dark:border-gray-700">
-                            <ShareButtons title={article.title} url={pageUrl} />
+                            <ShareButtons title={article.title} url={article.meta?.canonical_url || pageUrl} />
                         </div>
 
                         {/* Author Card */}

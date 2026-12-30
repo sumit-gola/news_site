@@ -1,6 +1,6 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { ArrowLeft, Calendar, Eye, Facebook, Link2, Share2, Twitter } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowLeft, Calendar, Eye } from 'lucide-react';
+import ShareButtons from '@/components/public/ShareButtons';
 
 import PublicLayout from '@/layouts/public-layout';
 import type { Category, Page } from '@/types';
@@ -8,32 +8,6 @@ import type { Category, Page } from '@/types';
 interface Props {
     page: Page;
     related: Page[];
-}
-
-function ShareButtons({ title, url }: { title: string; url: string }) {
-    const [copied, setCopied] = useState(false);
-    const copy = () => {
-        navigator.clipboard.writeText(url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); });
-    };
-    const fbUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`;
-    const twUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encodeURIComponent(url)}`;
-    return (
-        <div className="flex items-center gap-2">
-            <span className="flex items-center gap-1.5 text-sm font-medium text-gray-600 dark:text-gray-400">
-                <Share2 className="size-4" /> Share
-            </span>
-            <a href={fbUrl} target="_blank" rel="noopener noreferrer" className="flex size-8 items-center justify-center rounded-full bg-[#1877f2] text-white transition hover:opacity-80">
-                <Facebook className="size-4" />
-            </a>
-            <a href={twUrl} target="_blank" rel="noopener noreferrer" className="flex size-8 items-center justify-center rounded-full bg-[#1da1f2] text-white transition hover:opacity-80">
-                <Twitter className="size-4" />
-            </a>
-            <button onClick={copy} className="flex size-8 items-center justify-center rounded-full bg-gray-200 text-gray-700 transition hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-300" title="Copy link">
-                <Link2 className="size-4" />
-            </button>
-            {copied && <span className="text-xs text-green-600 dark:text-green-400">Copied!</span>}
-        </div>
-    );
 }
 
 function RelatedCard({ page }: { page: Page }) {
@@ -155,7 +129,7 @@ export default function PageShow({ page, related }: Props) {
 
                         {/* Share */}
                         <div className="mt-4">
-                            <ShareButtons title={page.title} url={pageUrl} />
+                            <ShareButtons title={page.title} url={canonical} />
                         </div>
 
                         {/* Page content */}
@@ -166,7 +140,7 @@ export default function PageShow({ page, related }: Props) {
 
                         {/* Share (bottom) */}
                         <div className="mt-8 border-t border-gray-200 pt-6 dark:border-gray-700">
-                            <ShareButtons title={page.title} url={pageUrl} />
+                            <ShareButtons title={page.title} url={canonical} />
                         </div>
 
                         {/* Back link */}
