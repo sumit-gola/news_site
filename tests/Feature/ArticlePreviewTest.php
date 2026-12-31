@@ -26,11 +26,16 @@ test('article previews are present in the initial HTML without JavaScript', func
     $this->get('/news/stocks')->assertOk()
         ->assertSee('property="og:image" content="'.asset('storage/articles/stocks.jpg').'"', false);
 
+    $firstLink = $this->get('/news/stocks')->viewData('page')['props']['whatsappUrl'];
+    expect($firstLink)->toStartWith(url('/news/stocks').'?preview=');
+    expect($this->get($firstLink)->viewData('page')['props']['whatsappUrl'])->toBe($firstLink);
+
     $article->update(['thumbnail' => 'thumbs/stocks.jpg']);
-    $this->get('/news/stocks?ref=share')->assertOk()
+    $response = $this->get('/news/stocks?ref=share')->assertOk()
         ->assertSee('property="og:image" content="'.asset('storage/thumbs/stocks.jpg').'"', false)
         ->assertSee('property="og:url" content="'.url('/news/stocks').'"', false)
         ->assertSee('name="twitter:card" content="summary_large_image"', false);
+    expect($response->viewData('page')['props']['whatsappUrl'])->not->toBe($firstLink);
 
     $article->meta()->update([
         'meta_title' => 'Custom title',

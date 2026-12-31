@@ -7,6 +7,7 @@ import PublicLayout from '@/layouts/public-layout';
 import type { Article, ArticleCard, Category } from '@/types';
 
 interface Props {
+    whatsappUrl: string;
     preview: { title: string; description: string; image: string; url: string; site: string };
     article: Article;
     related: ArticleCard[];
@@ -60,7 +61,7 @@ function RelatedCard({ article }: { article: ArticleCard }) {
     );
 }
 
-export default function ArticleShow({ preview, article, related, trending, comments, commentsCount }: Props) {
+export default function ArticleShow({ whatsappUrl, preview, article, related, trending, comments, commentsCount }: Props) {
     const { navCategories } = usePage<{ navCategories: Category[] }>().props;
     const readTime  = article.meta?.read_time ?? Math.max(1, Math.ceil(article.content.split(' ').length / 200));
     const wordCount = article.meta?.word_count ?? article.content.split(' ').length;
@@ -176,7 +177,7 @@ export default function ArticleShow({ preview, article, related, trending, comme
 
                         {/* Share (top) */}
                         <div className="mt-4">
-                            <ShareButtons title={article.title} url={preview.url} />
+                            <ShareButtons title={article.title} url={preview.url} whatsappUrl={whatsappUrl} />
                             <button
                                 onClick={toggleBookmark}
                                 className={`mt-3 rounded-full px-3 py-1.5 text-xs font-semibold transition ${bookmarked ? 'bg-red-600 text-white' : 'border border-gray-300 text-gray-600 hover:border-red-400 hover:text-red-600 dark:border-gray-700 dark:text-gray-300'}`}
@@ -211,7 +212,7 @@ export default function ArticleShow({ preview, article, related, trending, comme
 
                         {/* Share (bottom) */}
                         <div className="mt-6 border-t border-gray-200 pt-6 dark:border-gray-700">
-                            <ShareButtons title={article.title} url={preview.url} />
+                            <ShareButtons title={article.title} url={preview.url} whatsappUrl={whatsappUrl} />
                         </div>
 
                         {/* Author Card */}

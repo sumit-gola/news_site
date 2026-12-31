@@ -15,9 +15,11 @@ const neutral =
 export default function ShareButtons({
     title,
     url,
+    whatsappUrl = url,
 }: {
     title: string;
     url: string;
+    whatsappUrl?: string;
 }) {
     const [feedback, setFeedback] = useState<
         'copied' | 'manual' | 'failed' | null
@@ -41,7 +43,7 @@ export default function ShareButtons({
     const primary = [
         {
             name: 'WhatsApp',
-            href: 'https://wa.me/?text=' + message,
+            href: 'https://wa.me/?text=' + headline + '%0A' + encodeURIComponent(whatsappUrl),
             color: 'bg-[#128c50]',
             icon: (
                 <svg className="size-5" viewBox="0 0 24 24" fill="none">
