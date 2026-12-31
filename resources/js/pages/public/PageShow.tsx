@@ -1,4 +1,4 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { ArrowLeft, Calendar, Eye } from 'lucide-react';
 import ShareButtons from '@/components/public/ShareButtons';
 
@@ -26,7 +26,7 @@ function RelatedCard({ page }: { page: Page }) {
                 </h4>
                 {page.published_at && (
                     <p className="mt-1 text-xs text-gray-400">
-                        {new Date(page.published_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                        {new Date(page.published_at).toLocaleDateString('en-US', { timeZone: 'Asia/Kolkata', month: 'short', day: 'numeric', year: 'numeric' })}
                     </p>
                 )}
             </div>
@@ -36,28 +36,10 @@ function RelatedCard({ page }: { page: Page }) {
 
 export default function PageShow({ page, related }: Props) {
     const { navCategories } = usePage<{ navCategories: Category[] }>().props;
-    const pageUrl = typeof window !== 'undefined' ? window.location.href : '';
-
-    const seo = page.seo_meta;
-    const metaTitle       = seo?.meta_title || page.title;
-    const metaDescription = seo?.meta_description || page.excerpt || '';
-    const metaOgImage     = seo?.og_image || page.featured_image_url || '';
-    const canonical       = seo?.canonical_url || pageUrl;
+    const canonical = usePage<{ seo: { url: string } }>().props.seo.url;
 
     return (
         <PublicLayout>
-            <Head title={metaTitle}>
-                {metaDescription && <meta name="description" content={metaDescription} />}
-                {seo?.meta_keywords && <meta name="keywords" content={seo.meta_keywords} />}
-                {page.noindex && <meta name="robots" content="noindex,nofollow" />}
-                {canonical && <link rel="canonical" href={canonical} />}
-                {/* Open Graph */}
-                <meta property="og:title" content={metaTitle} />
-                <meta property="og:type" content="website" />
-                {metaDescription && <meta property="og:description" content={metaDescription} />}
-                {metaOgImage && <meta property="og:image" content={metaOgImage} />}
-                {page.published_at && <meta property="article:published_time" content={page.published_at} />}
-            </Head>
 
             {/* Hero image */}
             {page.featured_image_url && (
@@ -119,11 +101,11 @@ export default function PageShow({ page, related }: Props) {
                             {page.published_at && (
                                 <span className="flex items-center gap-1.5">
                                     <Calendar className="size-4" />
-                                    {new Date(page.published_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+                                    {new Date(page.published_at).toLocaleDateString('en-US', { timeZone: 'Asia/Kolkata', month: 'long', day: 'numeric', year: 'numeric' })}
                                 </span>
                             )}
                             <span className="flex items-center gap-1.5">
-                                <Eye className="size-4" /> {page.views.toLocaleString()} views
+                                <Eye className="size-4" /> {page.views.toLocaleString('en-US')} views
                             </span>
                         </div>
 

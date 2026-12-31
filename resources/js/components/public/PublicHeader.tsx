@@ -239,7 +239,7 @@ export default function PublicHeader({ navCategories }: Props) {
                     <div className="flex items-center gap-3">
                         <Clock className="size-3 text-gray-500" />
                         <span className="hidden sm:inline">
-                            {new Date().toLocaleDateString('en-US', {
+                            {new Date().toLocaleDateString('en-US', { timeZone: 'Asia/Kolkata',
                                 weekday: 'long',
                                 year: 'numeric',
                                 month: 'long',
@@ -247,7 +247,7 @@ export default function PublicHeader({ navCategories }: Props) {
                             })}
                         </span>
                         <span className="sm:hidden">
-                            {new Date().toLocaleDateString('en-US', {
+                            {new Date().toLocaleDateString('en-US', { timeZone: 'Asia/Kolkata',
                                 month: 'short',
                                 day: 'numeric',
                                 year: 'numeric',
@@ -268,7 +268,7 @@ export default function PublicHeader({ navCategories }: Props) {
                     <div className="flex items-center gap-4">
                         {auth?.user ? (
                             <Link
-                                href={accountUrl}
+                                href={accountUrl} aria-label="My account"
                                 className="flex items-center gap-1.5 text-gray-300 transition hover:text-white"
                             >
                                 <LayoutDashboard className="size-3" />
@@ -276,7 +276,7 @@ export default function PublicHeader({ navCategories }: Props) {
                             </Link>
                         ) : (
                             <Link
-                                href="/login"
+                                href="/login" aria-label="Sign in"
                                 className="flex items-center gap-1.5 text-gray-300 transition hover:text-white"
                             >
                                 <LogIn className="size-3" />
@@ -295,7 +295,7 @@ export default function PublicHeader({ navCategories }: Props) {
                     <Link href="/" className="flex shrink-0 items-center">
                         <picture className="contents">
                             <source srcSet="/logo5.webp" type="image/webp" />
-                            <img src="/logo5.png" alt="logo" className="h-14 w-auto object-contain" />
+                            <img src="/logo5.png" alt="Tejyug News" className="h-14 w-auto object-contain" />
                         </picture>
                     </Link>
 
@@ -454,7 +454,7 @@ export default function PublicHeader({ navCategories }: Props) {
                             <Link href="/" className="flex items-center" onClick={() => setMobileOpen(false)}>
                                 <picture className="contents">
                                     <source srcSet="/logo5.webp" type="image/webp" />
-                                    <img src="/logo5.png" alt="logo" className="h-12 w-auto object-contain" />
+                                    <img src="/logo5.png" alt="Tejyug News" className="h-12 w-auto object-contain" />
                                 </picture>
                             </Link>
                         </SheetTitle>

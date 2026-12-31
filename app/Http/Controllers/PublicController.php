@@ -7,10 +7,11 @@ use App\Models\Category;
 use App\Models\Comment;
 use App\Models\Tag;
 use App\Models\User;
+use App\Services\PublicCache;
+use App\Services\NewsImages;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Inertia\Inertia;
 use Inertia\Response;
 
 class PublicController extends Controller
@@ -43,17 +44,17 @@ class PublicController extends Controller
             ->when($request->get('sort') === 'popular', fn ($q) => $q->reorder('views', 'desc'))
             ->when($request->get('sort') === 'oldest',  fn ($q) => $q->reorder('published_at', 'asc'))
             ->when($request->get('sort') === 'title',   fn ($q) => $q->reorder('title', 'asc'))
-            ->paginate((int) $request->integer('per_page', 12))
+            ->paginate(max(1, min(48, $request->integer('per_page', 12))))
             ->withQueryString()
             ->through(fn (Article $a) => $this->articleCardData($a));
 
-        return Inertia::render('public/NewsIndex', [
+        return \App\Services\PublicSeo::render('public/NewsIndex', [
             'articles'      => $articles,
             'filters'       => $request->only(['q', 'category', 'tag', 'author', 'from_date', 'to_date', 'sort', 'per_page']),
             'categories'    => Category::active()->whereNull('parent_id')->orderBy('order')->get(['id', 'name', 'slug', 'color']),
             'tags'          => Tag::orderBy('name')->limit(30)->get(['id', 'name', 'slug']),
             'authors'       => User::query()
-                ->whereHas('articles', fn ($q) => $q->where('status', 'published'))
+                ->whereHas('articles', fn ($q) => $q->where('status', 'published')->where('published_at', '<=', now()))
                 ->orderBy('name')
                 ->get(['id', 'name'])
                 ->map(fn (User $user) => [
@@ -69,13 +70,25 @@ class PublicController extends Controller
 
     public function home(): Response
     {
+        $cards = PublicCache::remember('home:v3', 60, fn () => $this->homeCards());
+
+        return \App\Services\PublicSeo::render('public/Home', $cards + [
+            'navCategories' => fn () => $this->navCategories(),
+        ]);
+    }
+
+    private function homeCards(): array
+    {
         $columns = [
             'articles.id', 'articles.title', 'articles.slug', 'articles.excerpt',
             'articles.featured_image', 'articles.views', 'articles.published_at',
         ];
-        $cardData = static fn (Article $article) => $article->setAppends(['featured_image_url'])
-            ->makeHidden(['featured_image', 'pivot'])
-            ->toArray();
+        $cardData = static function (Article $article) {
+            $card = $article->setAppends(['featured_image_url'])->makeHidden(['featured_image', 'pivot'])->toArray();
+            $card['variants'] = app(NewsImages::class)->info($article->featured_image);
+
+            return $card;
+        };
 
         $latest = $this->articleCards()->select($columns)
             ->with('categories:id,name,color,slug')
@@ -85,14 +98,14 @@ class PublicController extends Controller
 
         $trending = $this->articleCards()->select($columns)
             ->with('categories:id,name,color,slug')
-            ->orderByDesc('views')
+            ->reorder('views', 'desc')
             ->limit(10)
             ->get()
             ->map($cardData);
 
         $editorPicks = $this->articleCards()->select($columns)
             ->with('categories:id,name,color,slug')
-            ->inRandomOrder()
+            ->reorder()->inRandomOrder()
             ->limit(4)
             ->get()
             ->map($cardData);
@@ -115,37 +128,30 @@ class PublicController extends Controller
             ->filter(fn ($group) => count($group['articles']) > 0)
             ->values();
 
-        return Inertia::render('public/Home', [
-            'latest'         => $latest,
-            'trending'       => $trending,
-            'editorPicks'    => $editorPicks,
-            'categoryGroups' => $categoryGroups,
-            'navCategories'  => fn () => $this->navCategories(),
-        ]);
+        return array_map(fn ($cards) => $cards->toArray(), compact('latest', 'trending', 'editorPicks', 'categoryGroups'));
     }
 
     // ─── Article Detail ───────────────────────────────────────────────────────
 
     public function show(Article $article): Response
     {
-        abort_unless($article->status === 'published', 404);
+        abort_unless($article->status === 'published' && $article->published_at?->lte(now()), 404);
 
-        $article->increment('views');
+        Article::withoutTimestamps(fn () => $article->increment('views'));
         $article->load(['author:id,name', 'categories:id,name,color,slug', 'tags:id,name,slug', 'meta']);
 
         $catIds  = $article->categories->pluck('id');
-        $related = $this->articleCards()
+        $related = PublicCache::remember('related:'.$article->id, 90, fn () => $this->articleCards()
             ->with('categories:id,name,color,slug')
             ->whereHas('categories', fn ($q) => $q->whereIn('categories.id', $catIds))
             ->where('id', '!=', $article->id)
             ->limit(4)
-            ->get();
+            ->get()->map(fn (Article $a) => $this->articleCardData($a))->all());
 
-        $trendingSidebar = $this->articleCards()
-            ->orderByDesc('views')
-            ->where('id', '!=', $article->id)
-            ->limit(6)
-            ->get();
+        $trendingSidebar = PublicCache::remember('popular', 60, fn () => $this->articleCards()
+            ->reorder('views', 'desc')
+            ->limit(7)
+            ->get()->map(fn (Article $a) => $this->articleCardData($a))->all());
 
         $comments = Comment::approved()
             ->topLevel()
@@ -182,14 +188,16 @@ class PublicController extends Controller
         // Give WhatsApp a fresh link only when the preview metadata changes.
         $version = substr(hash('sha256', json_encode($preview, JSON_THROW_ON_ERROR)), 0, 12);
 
-        return Inertia::render('public/ArticleShow', [
+        return \App\Services\PublicSeo::render('public/ArticleShow', [
             'preview' => $preview,
             'whatsappUrl' => url()->query(request()->url(), ['preview' => $version]),
             'article'       => array_merge($article->toArray(), [
+                'word_count' => $article->word_count,
+                'variants' => app(NewsImages::class)->info($article->featured_image),
                 'author_slug' => $article->author ? $this->authorSlug($article->author) : null,
             ]),
-            'related'       => $related->map(fn (Article $a) => $this->articleCardData($a)),
-            'trending'      => $trendingSidebar->map(fn (Article $a) => $this->articleCardData($a)),
+            'related'       => $related,
+            'trending'      => collect($trendingSidebar)->where('id', '!=', $article->id)->take(6)->values(),
             'navCategories' => fn () => $this->navCategories(),
             'comments'      => $comments,
             'commentsCount' => Comment::approved()->where('article_id', $article->id)->count(),
@@ -214,11 +222,23 @@ class PublicController extends Controller
 
         $category->load(['parent:id,name,slug', 'children' => fn ($q) => $q->where('is_active', true)->orderBy('order')]);
 
+        $sidebar = PublicCache::remember('category:'.$category->id, 90, fn () => $this->categorySidebar($category));
+
+        return \App\Services\PublicSeo::render('public/Category', $sidebar + [
+            'category' => $category,
+            'articles' => $articles,
+            'filters' => $request->only(['sort', 'tag']),
+            'navCategories' => fn () => $this->navCategories(),
+        ]);
+    }
+
+    private function categorySidebar(Category $category): array
+    {
         // Trending articles in this category (sidebar)
         $trending = $this->articleCards()
             ->with('categories:id,name,color,slug')
             ->whereHas('categories', fn ($q) => $q->where('categories.id', $category->id))
-            ->orderByDesc('views')
+            ->reorder('views', 'desc')
             ->limit(6)
             ->get()
             ->map(fn (Article $a) => $this->articleCardData($a));
@@ -227,24 +247,20 @@ class PublicController extends Controller
         $otherCategories = Category::active()
             ->whereNull('parent_id')
             ->where('id', '!=', $category->id)
-            ->withCount(['articles' => fn ($q) => $q->where('status', 'published')])
+            ->withCount(['articles' => fn ($q) => $q->where('status', 'published')->where('published_at', '<=', now())])
             ->orderByDesc('articles_count')
             ->limit(10)
             ->get(['id', 'name', 'slug', 'color', 'icon']);
 
-        return Inertia::render('public/Category', [
-            'category'        => $category,
-            'articles'        => $articles,
-            'filters'         => $request->only(['sort', 'tag']),
-            'tags'            => Tag::query()
+        return [
+            'tags' => Tag::query()
                 ->whereHas('articles', fn ($q) => $q->whereHas('categories', fn ($cq) => $cq->where('categories.id', $category->id)))
                 ->orderBy('name')
                 ->limit(30)
-                ->get(['id', 'name', 'slug']),
-            'trending'        => $trending,
-            'otherCategories' => $otherCategories,
-            'navCategories'   => fn () => $this->navCategories(),
-        ]);
+                ->get(['id', 'name', 'slug'])->toArray(),
+            'trending' => $trending->all(),
+            'otherCategories' => $otherCategories->toArray(),
+        ];
     }
 
     // ─── Tag Page ──────────────────────────────────────────────────────────────
@@ -260,7 +276,7 @@ class PublicController extends Controller
             ->withQueryString()
             ->through(fn (Article $a) => $this->articleCardData($a));
 
-        return Inertia::render('public/Tag', [
+        return \App\Services\PublicSeo::render('public/Tag', [
             'tag'           => $tag,
             'articles'      => $articles,
             'filters'       => $request->only(['sort']),
@@ -287,42 +303,49 @@ class PublicController extends Controller
 
         // Author stats
         $totalArticles = $articles->total();
-        $totalViews    = Article::published()->where('user_id', $author->id)->sum('views');
+        $sidebar = PublicCache::remember('author:'.$author->id, 90, fn () => $this->authorSidebar($author));
+
+        return \App\Services\PublicSeo::render('public/Author', [
+            'author' => [
+                'id'      => $author->id,
+                'name'    => $author->name,
+                'slug'    => $this->authorSlug($author),
+                'bio'     => $author->bio ?? '',
+                'joined'  => $author->created_at?->format('M Y'),
+            ],
+            'stats' => [
+                'total_articles' => $totalArticles,
+                'total_views'    => $sidebar['totalViews'],
+            ],
+            'mostRead'         => $sidebar['mostRead'],
+            'authorCategories' => $sidebar['authorCategories'],
+            'articles'         => $articles,
+            'filters'          => $request->only(['sort']),
+            'navCategories'    => fn () => $this->navCategories(),
+        ]);
+    }
+
+    private function authorSidebar(User $author): array
+    {
+        $totalViews = Article::published()->where('user_id', $author->id)->sum('views');
 
         // Top 5 most-read articles (sidebar)
         $mostRead = $this->articleCards()
             ->with(['categories:id,name,color,slug'])
             ->where('user_id', $author->id)
-            ->orderByDesc('views')
+            ->reorder('views', 'desc')
             ->limit(5)
             ->get()
             ->map(fn (Article $a) => $this->articleCardData($a));
 
         // Categories the author writes in most
-        $authorCategories = \App\Models\Category::whereHas('articles', fn ($q) => $q->where('status', 'published')->where('user_id', $author->id))
-            ->withCount(['articles' => fn ($q) => $q->where('status', 'published')->where('user_id', $author->id)])
+        $authorCategories = \App\Models\Category::whereHas('articles', fn ($q) => $q->where('status', 'published')->where('published_at', '<=', now())->where('user_id', $author->id))
+            ->withCount(['articles' => fn ($q) => $q->where('status', 'published')->where('published_at', '<=', now())->where('user_id', $author->id)])
             ->orderByDesc('articles_count')
             ->limit(8)
             ->get(['id', 'name', 'slug', 'color', 'icon']);
 
-        return Inertia::render('public/Author', [
-            'author' => [
-                'id'      => $author->id,
-                'name'    => $author->name,
-                'slug'    => $this->authorSlug($author),
-                'bio'     => 'Staff journalist covering breaking stories and in-depth reporting.',
-                'joined'  => $author->created_at?->format('M Y'),
-            ],
-            'stats' => [
-                'total_articles' => $totalArticles,
-                'total_views'    => (int) $totalViews,
-            ],
-            'mostRead'         => $mostRead,
-            'authorCategories' => $authorCategories,
-            'articles'         => $articles,
-            'filters'          => $request->only(['sort']),
-            'navCategories'    => fn () => $this->navCategories(),
-        ]);
+        return ['totalViews' => (int) $totalViews, 'mostRead' => $mostRead->all(), 'authorCategories' => $authorCategories->toArray()];
     }
 
     // ─── Search ───────────────────────────────────────────────────────────────
@@ -348,7 +371,7 @@ class PublicController extends Controller
                 ->through(fn (Article $a) => $this->articleCardData($a));
         }
 
-        return Inertia::render('public/Search', [
+        return \App\Services\PublicSeo::render('public/Search', [
             'results'       => $results,
             'query'         => $q,
             'filters'       => $request->only(['category', 'sort']),
@@ -364,7 +387,7 @@ class PublicController extends Controller
         $pages = [
             'about-us' => [
                 'title' => 'About Us',
-                'description' => 'NewsPortal delivers timely, factual, and independent journalism across politics, tech, business, sports, and world affairs.',
+                'description' => 'Tejyug News delivers timely, factual, and independent journalism across politics, tech, business, sports, and world affairs.',
                 'content' => [
                     'We are a digital-first newsroom focused on clarity, speed, and trust.',
                     'Our editorial workflow is designed to verify sources before publishing.',
@@ -373,16 +396,18 @@ class PublicController extends Controller
             ],
             'contact-us' => [
                 'title' => 'Contact Us',
-                'description' => 'Reach our editorial desk, advertising team, or technical support.',
-                'content' => [
-                    'Editorial: editor@newsportal.com',
-                    'Advertising: ads@newsportal.com',
-                    'General Inquiries: support@newsportal.com',
-                ],
+                'description' => 'Contact Tejyug News about our coverage, advertising or technical support.',
+                'content' => filter_var(config('publication.email'), FILTER_VALIDATE_EMAIL)
+                    ? [config('publication.email')]
+                    : [
+                        'Editorial: editor@newsportal.com',
+                        'Advertising: ads@newsportal.com',
+                        'General Inquiries: support@newsportal.com',
+                    ],
             ],
             'privacy-policy' => [
                 'title' => 'Privacy Policy',
-                'description' => 'How we collect, process, and protect your data while using NewsPortal.',
+                'description' => 'How we collect, process, and protect your data while using Tejyug News.',
                 'content' => [
                     'We collect minimal analytics and account data required to operate the service.',
                     'We do not sell personal data to third parties.',
@@ -391,7 +416,7 @@ class PublicController extends Controller
             ],
             'terms-and-conditions' => [
                 'title' => 'Terms & Conditions',
-                'description' => 'Rules for using the NewsPortal website, content, and services.',
+                'description' => 'Rules for using the Tejyug News website, content, and services.',
                 'content' => [
                     'Content is provided for informational purposes.',
                     'Unauthorized scraping and republication are prohibited.',
@@ -402,7 +427,7 @@ class PublicController extends Controller
 
         abort_unless(isset($pages[$slug]), 404);
 
-        return Inertia::render('public/StaticPage', [
+        return \App\Services\PublicSeo::render('public/StaticPage', [
             'page' => array_merge(['slug' => $slug], $pages[$slug]),
             'navCategories' => fn () => $this->navCategories(),
         ]);
@@ -411,6 +436,11 @@ class PublicController extends Controller
     // ─── Helper ───────────────────────────────────────────────────────────────
 
     private function navCategories(): array
+    {
+        return PublicCache::remember('navigation', 900, fn () => $this->navigationTree());
+    }
+
+    private function navigationTree(): array
     {
         $categories = Category::active()
             ->whereNull('parent_id')
@@ -455,7 +485,7 @@ class PublicController extends Controller
     private function articleCardData(Article $article): array
     {
         // Eager loading the homepage category groups adds a pivot to each article.
-        return $article->makeHidden('pivot')->toArray();
+        return $article->makeHidden('pivot')->toArray() + ['variants' => app(NewsImages::class)->info($article->featured_image)];
     }
 
     private function authorSlug(User $user): string

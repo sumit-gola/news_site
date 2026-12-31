@@ -208,10 +208,10 @@ class PageController extends Controller
 
     public function showPublic(Page $page): Response
     {
-        abort_unless($page->isPublished(), 404);
+        abort_unless($page->isPublished() && $page->published_at->lte(now()), 404);
 
         // Increment view count without triggering model events
-        $page->increment('views');
+        Page::withoutTimestamps(fn () => $page->increment('views'));
 
         // Fetch related pages from the same category
         $related = $page->category_id
@@ -222,7 +222,7 @@ class PageController extends Controller
                 ->get(['id', 'title', 'slug', 'excerpt', 'featured_image', 'published_at'])
             : collect();
 
-        return Inertia::render('public/PageShow', [
+        return \App\Services\PublicSeo::render('public/PageShow', [
             'page'    => $page->load('author:id,name', 'category:id,name,color,slug'),
             'related' => $related,
         ]);

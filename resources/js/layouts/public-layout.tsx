@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import PageLoader from '@/components/loading/PageLoader';
 import PublicHeader from '@/components/public/PublicHeader';
+import SeoHead from '@/components/public/SeoHead';
 import { usePageLoading } from '@/hooks/use-page-loading';
 import type { Auth, Category } from '@/types';
 
@@ -12,7 +13,8 @@ interface Props {
 }
 
 export default function PublicLayout({ children }: Props) {
-    const { access, navCategories, auth } = usePage<{
+    const { access, navCategories, auth, policies } = usePage<{
+        policies: { slug: string; title: string }[];
         auth: Auth;
         access: string[];
         navCategories: Category[];
@@ -29,6 +31,7 @@ export default function PublicLayout({ children }: Props) {
     return (
         <div className="min-h-screen bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100">
             {/* ── Header ───────────────────────────────────────────────────── */}
+            <SeoHead />
             <PublicHeader navCategories={categories} />
 
             {/* ── Page Content ─────────────────────────────────────────────── */}
@@ -48,7 +51,7 @@ export default function PublicLayout({ children }: Props) {
                             <div className="mb-3">
                                 <picture className="contents">
                                     <source srcSet="/logo5.webp" type="image/webp" />
-                                    <img src="/logo5.png" alt="logo" className="h-12 w-auto object-contain" />
+                                    <img src="/logo5.png" alt="Tejyug News" className="h-12 w-auto object-contain" />
                                 </picture>
                             </div>
                             <p className="text-sm leading-relaxed">
@@ -78,6 +81,10 @@ export default function PublicLayout({ children }: Props) {
                                 <li><Link href="/about-us" className="transition hover:text-white">About Us</Link></li>
                                 <li><Link href="/contact-us" className="transition hover:text-white">Contact Us</Link></li>
                                 <li><Link href="/privacy-policy" className="transition hover:text-white">Privacy Policy</Link></li>
+                                <li><Link href="/terms-and-conditions" className="transition hover:text-white">Terms and Conditions</Link></li>
+                                {policies.map((policy) => (
+                                    <li key={policy.slug}><Link href={'/page/' + policy.slug} className="transition hover:text-white">{policy.title}</Link></li>
+                                ))}
                                 {auth?.user ? (
                                     <li><Link href={accountUrl} className="transition hover:text-white">{access.length ? 'Dashboard' : 'My account'}</Link></li>
                                 ) : (
@@ -87,8 +94,8 @@ export default function PublicLayout({ children }: Props) {
                         </div>
                     </div>
 
-                    <div className="mt-8 border-t border-gray-800 pt-6 text-center text-xs text-gray-600">
-                        © {new Date().getFullYear()} NewsPortal. All rights reserved.
+                    <div className="mt-8 border-t border-gray-800 pt-6 text-center text-xs text-gray-400">
+                        © {new Date().getFullYear()} Tejyug News. All rights reserved.
                     </div>
                 </div>
             </footer>

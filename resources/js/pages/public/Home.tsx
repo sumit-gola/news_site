@@ -1,7 +1,8 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { Clock, Eye, ChevronLeft, ChevronRight, Flame, TrendingUp, Radio } from 'lucide-react';
 import { useState, useEffect, useCallback } from 'react';
 import React from 'react';
+import NewsImage from '@/components/public/NewsImage';
 import PublicLayout from '@/layouts/public-layout';
 import type { ArticleCard, Category } from '@/types';
 
@@ -29,14 +30,18 @@ function timeAgo(date: string) {
     if (hrs < 24) return `${hrs}h ago`;
     const days = Math.floor(hrs / 24);
     if (days < 7)  return `${days}d ago`;
-    return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return new Date(date).toLocaleDateString('en-US', { timeZone: 'Asia/Kolkata', month: 'short', day: 'numeric' });
+}
+
+function badgeColor(color: string | null | undefined) {
+    return color ? 'color-mix(in srgb, ' + color + ' 80%, black)' : '#b91c1c';
 }
 
 function CategoryBadge({ category, small }: { category: Pick<Category, 'name' | 'color'>; small?: boolean }) {
     return (
         <span
             className={`inline-block rounded font-semibold text-white ${small ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-xs'}`}
-            style={{ backgroundColor: category.color ?? '#dc2626' }}
+            style={{ backgroundColor: badgeColor(category.color) }}
         >
             {category.name}
         </span>
@@ -80,6 +85,13 @@ function BreakingTicker({ articles }: { articles: HomeArticle[] }) {
 function HeroSlider({ articles }: { articles: HomeArticle[] }) {
     const [current, setCurrent] = useState(0);
     const [animating, setAnimating] = useState(false);
+    const [ready, setReady] = useState(false);
+
+    useEffect(() => {
+        const timer = window.setTimeout(() => setReady(true), 2500);
+
+        return () => window.clearTimeout(timer);
+    }, []);
 
     const goTo = useCallback((idx: number) => {
         if (animating) return;
@@ -96,7 +108,10 @@ function HeroSlider({ articles }: { articles: HomeArticle[] }) {
         return () => clearInterval(t);
     }, [next]);
 
-    if (!articles.length) return null;
+    if (!articles.length) {
+        return <h1 className="sr-only">Tejyug News</h1>;
+    }
+
     const hero = articles[current];
     const cat  = hero.categories?.[0];
 
@@ -108,8 +123,8 @@ function HeroSlider({ articles }: { articles: HomeArticle[] }) {
                     key={a.id}
                     className={`absolute inset-0 transition-opacity duration-700 ${i === current ? 'opacity-100' : 'opacity-0'}`}
                 >
-                    {a.featured_image_url ? (
-                        <img src={a.featured_image_url} alt={a.title} fetchPriority={i === 0 ? 'high' : 'low'} className="size-full object-cover" />
+                    {a.featured_image_url && (i === current || (ready && i === (current + 1) % articles.length)) ? (
+                        <NewsImage variants={a.variants} src={a.featured_image_url} alt={a.title} decoding="async" fetchPriority={i === current ? 'high' : 'low'} className="size-full object-cover" />
                     ) : (
                         <div
                             className="size-full"
@@ -155,27 +170,31 @@ function HeroSlider({ articles }: { articles: HomeArticle[] }) {
                             <span className="flex items-center gap-1"><Clock className="size-3" />{timeAgo(hero.published_at)}</span>
                         </>
                     )}
-                    <span className="flex items-center gap-1"><Eye className="size-3" />{hero.views.toLocaleString()}</span>
+                    <span className="flex items-center gap-1"><Eye className="size-3" />{hero.views.toLocaleString('en-US')}</span>
                 </div>
             </div>
 
             {/* Arrows */}
             {articles.length > 1 && (
                 <>
-                    <button onClick={prev} className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-black/50 p-2.5 text-white backdrop-blur-sm transition hover:bg-red-600">
+                    <button aria-label="Previous headline" onClick={prev} className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-black/50 p-2.5 text-white backdrop-blur-sm transition hover:bg-red-600">
                         <ChevronLeft className="size-5" />
                     </button>
-                    <button onClick={next} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-black/50 p-2.5 text-white backdrop-blur-sm transition hover:bg-red-600">
+                    <button aria-label="Next headline" onClick={next} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-black/50 p-2.5 text-white backdrop-blur-sm transition hover:bg-red-600">
                         <ChevronRight className="size-5" />
                     </button>
                     {/* Dot indicators */}
-                    <div className="absolute bottom-5 right-7 flex gap-1.5">
+                    <div className="absolute bottom-3 right-5 flex">
                         {articles.map((_, i) => (
                             <button
                                 key={i}
+                                aria-label={'Show headline ' + (i + 1)}
+                                aria-current={i === current ? 'true' : undefined}
                                 onClick={() => goTo(i)}
-                                className={`h-1.5 rounded-full transition-all ${i === current ? 'w-6 bg-red-500' : 'w-1.5 bg-white/50 hover:bg-white/80'}`}
-                            />
+                                className="grid size-6 place-items-center"
+                            >
+                                <span className={i === current ? 'h-1.5 w-5 rounded-full bg-red-500' : 'size-1.5 rounded-full bg-white/70'} />
+                            </button>
                         ))}
                     </div>
                 </>
@@ -216,14 +235,14 @@ function LatestSidebar({ articles }: { articles: HomeArticle[] }) {
                     const cat = a.categories?.[0];
                     return (
                         <Link key={a.id} href={`/news/${a.slug}`} className="group flex items-start gap-3 p-4 transition hover:bg-gray-50 dark:hover:bg-gray-800/60">
-                            <span className="mt-0.5 shrink-0 text-xl font-black text-gray-200 dark:text-gray-700">{String(i + 1).padStart(2, '0')}</span>
+                            <span className="mt-0.5 shrink-0 text-xl font-black text-gray-600 dark:text-gray-300">{String(i + 1).padStart(2, '0')}</span>
                             <div className="flex-1 min-w-0">
                                 {cat && <CategoryBadge category={cat} small />}
                                 <p className="mt-1 line-clamp-2 text-sm font-semibold leading-snug transition group-hover:text-red-600 dark:group-hover:text-red-400">
                                     {a.title}
                                 </p>
                                 {a.published_at && (
-                                    <p className="mt-1 text-xs text-gray-400">{timeAgo(a.published_at)}</p>
+                                    <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{timeAgo(a.published_at)}</p>
                                 )}
                             </div>
                         </Link>
@@ -240,7 +259,7 @@ function TrendingBar({ articles }: { articles: HomeArticle[] }) {
     if (!articles.length) return null;
     return (
         <div className="flex items-stretch overflow-hidden rounded-xl border border-orange-100 bg-gradient-to-r from-orange-50 to-amber-50 dark:border-orange-900/30 dark:from-orange-950/30 dark:to-amber-950/20">
-            <div className="flex shrink-0 flex-col items-center justify-center gap-1 bg-orange-500 px-4 py-3 text-white">
+            <div className="flex shrink-0 flex-col items-center justify-center gap-1 bg-orange-700 px-4 py-3 text-white">
                 <Flame className="size-4" />
                 <span className="text-[10px] font-black uppercase tracking-widest">Hot</span>
             </div>
@@ -251,7 +270,7 @@ function TrendingBar({ articles }: { articles: HomeArticle[] }) {
                         href={`/news/${a.slug}`}
                         className="group flex shrink-0 items-center gap-2 text-sm transition"
                     >
-                        <span className="text-base font-black text-orange-300 dark:text-orange-500">{i + 1}</span>
+                        <span className="text-base font-black text-orange-700 dark:text-orange-300">{i + 1}</span>
                         <span className="max-w-52 truncate font-medium text-gray-700 group-hover:text-red-600 dark:text-gray-300 dark:group-hover:text-red-400">
                             {a.title}
                         </span>
@@ -270,7 +289,7 @@ function MiniCard({ article, color }: { article: HomeArticle; color?: string | n
         <Link href={`/news/${article.slug}`} className="group flex gap-3 rounded-lg p-2 transition hover:bg-gray-50 dark:hover:bg-gray-800/60">
             <div className="size-20 shrink-0 overflow-hidden rounded-lg bg-gray-100 dark:bg-gray-800">
                 {article.featured_image_url ? (
-                    <img src={article.featured_image_url} alt={article.title} loading="lazy" decoding="async" className="size-full object-cover transition group-hover:scale-105" />
+                    <NewsImage variants={article.variants} sizes="(max-width: 640px) 50vw, 360px" src={article.featured_image_url} alt={article.title} loading="lazy" decoding="async" className="size-full object-cover transition group-hover:scale-105" />
                 ) : (
                     <div className="flex size-full items-center justify-center" style={{ backgroundColor: `${color ?? '#dc2626'}18` }}>
                         <span className="text-lg font-black" style={{ color: `${color ?? '#dc2626'}50` }}>{article.title[0]}</span>
@@ -279,11 +298,11 @@ function MiniCard({ article, color }: { article: HomeArticle; color?: string | n
             </div>
             <div className="flex-1 min-w-0">
                 {cat && <CategoryBadge category={cat} small />}
-                <h4 className="mt-1 line-clamp-2 text-sm font-semibold leading-snug transition group-hover:text-red-600 dark:group-hover:text-red-400">
+                <h3 className="mt-1 line-clamp-2 text-sm font-semibold leading-snug transition group-hover:text-red-600 dark:group-hover:text-red-400">
                     {article.title}
-                </h4>
+                </h3>
                 {article.published_at && (
-                    <p className="mt-1 text-xs text-gray-400">{timeAgo(article.published_at)}</p>
+                    <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{timeAgo(article.published_at)}</p>
                 )}
             </div>
         </Link>
@@ -306,7 +325,7 @@ function CategorySection({ group }: { group: CategoryGroup }) {
                     <Link href={`/news/${main.slug}`} className="group block h-full overflow-hidden rounded-xl bg-white shadow-sm transition hover:shadow-md dark:bg-gray-900">
                         <div className="relative overflow-hidden">
                             {main.featured_image_url ? (
-                                <img src={main.featured_image_url} alt={main.title} loading="lazy" decoding="async" className="h-64 w-full object-cover transition duration-500 group-hover:scale-105" />
+                                <NewsImage variants={main.variants} sizes="(max-width: 640px) 50vw, 360px" src={main.featured_image_url} alt={main.title} loading="lazy" decoding="async" className="h-64 w-full object-cover transition duration-500 group-hover:scale-105" />
                             ) : (
                                 <div className="flex h-64 items-center justify-center" style={{ backgroundColor: `${group.color ?? '#dc2626'}15` }}>
                                     <span className="text-7xl font-black" style={{ color: `${group.color ?? '#dc2626'}30` }}>{main.title[0]}</span>
@@ -365,8 +384,8 @@ function MostRead({ articles }: { articles: HomeArticle[] }) {
                             <p className="line-clamp-2 text-sm font-semibold leading-snug transition group-hover:text-red-600 dark:group-hover:text-red-400">
                                 {a.title}
                             </p>
-                            <p className="mt-1 flex items-center gap-1 text-xs text-gray-400">
-                                <Eye className="size-3" /> {a.views.toLocaleString()}
+                            <p className="mt-1 flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300">
+                                <Eye className="size-3" /> {a.views.toLocaleString('en-US')}
                             </p>
                         </div>
                     </Link>
@@ -393,7 +412,6 @@ export default function Home({ latest, trending, editorPicks, categoryGroups }: 
 
     return (
         <PublicLayout>
-            <Head title="Home — NewsPortal" />
 
             {/* Breaking news ticker */}
             {trending.length > 0 && <BreakingTicker articles={trending.slice(0, 6)} />}
@@ -469,7 +487,7 @@ export default function Home({ latest, trending, editorPicks, categoryGroups }: 
                                                 key={cat.id}
                                                 href={`/category/${cat.slug}`}
                                                 className="rounded-full px-3 py-1.5 text-xs font-semibold text-white transition hover:opacity-80"
-                                                style={{ backgroundColor: cat.color ?? '#6366f1' }}
+                                                style={{ backgroundColor: badgeColor(cat.color) }}
                                             >
                                                 {cat.icon && <span className="mr-1">{cat.icon}</span>}
                                                 {cat.name}

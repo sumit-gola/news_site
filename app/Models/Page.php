@@ -76,7 +76,7 @@ class Page extends Model
 
     public function scopePublished($query)
     {
-        return $query->where('status', 'published')->whereNotNull('published_at');
+        return $query->where('status', 'published')->where('published_at', '<=', now());
     }
 
     public function scopeDraft($query)

@@ -1,7 +1,8 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { Clock, Eye, TrendingUp, Flame, Tag as TagIcon, ArrowRight, BookOpen, ChevronRight as Chevron, LayoutGrid, Rows3 } from 'lucide-react';
 import { useState } from 'react';
 import React from 'react';
+import NewsImage from '@/components/public/NewsImage';
 import PublicPagination from '@/components/public/PublicPagination';
 import PublicLayout from '@/layouts/public-layout';
 import type { ArticleCard, Category, Paginated, Tag } from '@/types';
@@ -27,12 +28,12 @@ function fmt(date: string) {
     if (d === 0) return 'Today';
     if (d === 1) return 'Yesterday';
     if (d < 7) return `${d}d ago`;
-    return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return new Date(date).toLocaleDateString('en-US', { timeZone: 'Asia/Kolkata', month: 'short', day: 'numeric' });
 }
 function fmtV(n: number) {
     if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
     if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
-    return n.toLocaleString();
+    return n.toLocaleString('en-US');
 }
 
 /* ─── Article row card ───────────────────────────────── */
@@ -53,7 +54,7 @@ function ArticleRow({ article, accent }: { article: ArticleCard; accent: string 
             {/* thumbnail */}
             <div className="my-3 ml-3 shrink-0">
                 {article.featured_image_url ? (
-                    <img src={article.featured_image_url} alt={article.title}
+                    <NewsImage variants={article.variants} sizes="(max-width: 640px) 50vw, 360px" src={article.featured_image_url} alt={article.title}
                         className="h-[90px] w-32 rounded-lg object-cover transition group-hover:brightness-95" />
                 ) : (
                     <div className="flex h-[90px] w-32 items-center justify-center rounded-lg text-3xl font-black"
@@ -118,7 +119,7 @@ function ArticleGridCard({ article, accent }: { article: ArticleCard; accent: st
             className="group flex flex-col overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm transition hover:border-gray-200 hover:shadow-md dark:border-gray-800 dark:bg-gray-900">
             <div className="relative overflow-hidden">
                 {article.featured_image_url ? (
-                    <img src={article.featured_image_url} alt={article.title}
+                    <NewsImage variants={article.variants} sizes="(max-width: 640px) 50vw, 360px" src={article.featured_image_url} alt={article.title}
                         className="h-40 w-full object-cover transition duration-300 group-hover:scale-105" />
                 ) : (
                     <div className="flex h-40 items-center justify-center text-4xl font-black"
@@ -206,9 +207,6 @@ export default function CategoryPage({ category, articles, tags = [], filters = 
 
     return (
         <PublicLayout>
-            <Head title={`${category.name} — NewsPortal`}>
-                <meta name="description" content={category.description ?? `Latest ${category.name} news.`} />
-            </Head>
 
             {/* ── Hero header ─────────────────────────────────── */}
             <div className="relative overflow-hidden border-b border-gray-100 dark:border-gray-800"
@@ -242,7 +240,7 @@ export default function CategoryPage({ category, articles, tags = [], filters = 
                                 <h1 className="text-2xl font-black tracking-tight">{category.name}</h1>
                                 <span className="rounded-full px-2.5 py-0.5 text-[11px] font-bold text-white"
                                     style={{ backgroundColor: accent }}>
-                                    {articles.total.toLocaleString()} articles
+                                    {articles.total.toLocaleString('en-US')} articles
                                 </span>
                             </div>
                             {category.description && (

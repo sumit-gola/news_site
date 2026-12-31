@@ -1,7 +1,8 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { Search, Filter, X, Clock, Eye, TrendingUp, Flame, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import React from 'react';
+import NewsImage from '@/components/public/NewsImage';
 import PublicPagination from '@/components/public/PublicPagination';
 import PublicLayout from '@/layouts/public-layout';
 import type { ArticleCard, Category, Paginated, Tag } from '@/types';
@@ -25,12 +26,12 @@ function fmt(date: string) {
     if (d === 0) return 'Today';
     if (d === 1) return 'Yesterday';
     if (d < 7) return `${d}d ago`;
-    return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return new Date(date).toLocaleDateString('en-US', { timeZone: 'Asia/Kolkata', month: 'short', day: 'numeric' });
 }
 function fmtV(n: number) {
     if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
     if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
-    return n.toLocaleString();
+    return n.toLocaleString('en-US');
 }
 
 /* ─── Article row card ───────────────────────────────── */
@@ -48,7 +49,7 @@ function ArticleRow({ article }: { article: ArticleCard }) {
             <div className="absolute inset-y-0 left-0 w-0.5 rounded-l-xl bg-red-500 opacity-0 transition-opacity group-hover:opacity-100" />
             <div className="my-3 ml-3 shrink-0">
                 {article.featured_image_url ? (
-                    <img src={article.featured_image_url} alt={article.title}
+                    <NewsImage variants={article.variants} sizes="(max-width: 640px) 50vw, 360px" src={article.featured_image_url} alt={article.title}
                         className="h-[90px] w-32 rounded-lg object-cover transition group-hover:brightness-95" />
                 ) : (
                     <div className="flex h-[90px] w-32 items-center justify-center rounded-lg bg-gray-100 text-3xl font-black text-gray-300 dark:bg-gray-800 dark:text-gray-600">
@@ -186,7 +187,6 @@ export default function NewsIndex({ articles, filters = {} as Filters, categorie
 
     return (
         <PublicLayout>
-            <Head title="Latest News" />
 
 
             {/* ── Page header ─────────────────────────────────── */}
@@ -196,7 +196,7 @@ export default function NewsIndex({ articles, filters = {} as Filters, categorie
                         <div>
                             <h1 className="text-2xl font-black tracking-tight">Latest News</h1>
                             <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
-                                {articles.total.toLocaleString()} stories · Explore by topic, category, and tags
+                                {articles.total.toLocaleString('en-US')} stories · Explore by topic, category, and tags
                             </p>
                         </div>
                         {/* sort chips */}
@@ -323,7 +323,7 @@ export default function NewsIndex({ articles, filters = {} as Filters, categorie
 
                             {/* result count */}
                             <div className="flex items-center justify-between text-[11px] text-gray-400">
-                                <span>{articles.from ?? 0}–{articles.to ?? 0} of {articles.total.toLocaleString()} articles</span>
+                                <span>{articles.from ?? 0}–{articles.to ?? 0} of {articles.total.toLocaleString('en-US')} articles</span>
                                 {isLoading && <span className="flex items-center gap-1"><span className="size-1.5 animate-bounce rounded-full bg-red-500" />Loading…</span>}
                             </div>
                         </div>

@@ -1,15 +1,16 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { Clock, Eye, Calendar, User, Tag, ArrowLeft } from 'lucide-react';
-import { useState } from 'react';
-import ShareButtons from '@/components/public/ShareButtons';
+import { useEffect, useState } from 'react';
 import CommentSection, { type CommentItem } from '@/components/comments/CommentSection';
+import NewsImage from '@/components/public/NewsImage';
+import ShareButtons from '@/components/public/ShareButtons';
 import PublicLayout from '@/layouts/public-layout';
 import type { Article, ArticleCard, Category } from '@/types';
 
 interface Props {
     whatsappUrl: string;
     preview: { title: string; description: string; image: string; url: string; site: string };
-    article: Article;
+    article: Article & { word_count: number };
     related: ArticleCard[];
     trending: ArticleCard[];
     comments: CommentItem[];
@@ -22,7 +23,7 @@ function timeAgo(date: string) {
     if (mins < 60) return `${mins}m ago`;
     const hrs = Math.floor(mins / 60);
     if (hrs < 24) return `${hrs}h ago`;
-    return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    return new Date(date).toLocaleDateString('en-US', { timeZone: 'Asia/Kolkata', month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 function CategoryBadge({ category }: { category: Pick<Category, 'name' | 'slug' | 'color'> }) {
@@ -43,14 +44,14 @@ function RelatedCard({ article }: { article: ArticleCard }) {
         <Link href={`/news/${article.slug}`} className="group block">
             <div className="overflow-hidden rounded-lg bg-gray-100 dark:bg-gray-800">
                 {article.featured_image_url ? (
-                    <img src={article.featured_image_url} alt={article.title} loading="lazy" decoding="async" className="h-36 w-full object-cover transition duration-300 group-hover:scale-105" />
+                    <NewsImage variants={article.variants} sizes="(max-width: 640px) 50vw, 360px" src={article.featured_image_url} alt={article.title} loading="lazy" decoding="async" className="h-36 w-full object-cover transition duration-300 group-hover:scale-105" />
                 ) : (
                     <div className="flex h-36 items-center justify-center" style={{ backgroundColor: cat ? `${cat.color}18` : '#f3f4f6' }}>
                         <span className="text-3xl font-black text-gray-300">{article.title[0]}</span>
                     </div>
                 )}
             </div>
-            {cat && <div className="mt-2"><CategoryBadge category={cat} /></div>}
+            {cat && <div className="mt-2"><span className="text-xs font-bold" style={{ color: cat.color }}>{cat.name}</span></div>}
             <h4 className="mt-1.5 line-clamp-2 text-sm font-semibold leading-snug transition group-hover:text-red-600 dark:group-hover:text-red-400">
                 {article.title}
             </h4>
@@ -63,13 +64,13 @@ function RelatedCard({ article }: { article: ArticleCard }) {
 
 export default function ArticleShow({ whatsappUrl, preview, article, related, trending, comments, commentsCount }: Props) {
     const { navCategories } = usePage<{ navCategories: Category[] }>().props;
-    const readTime  = article.meta?.read_time ?? Math.max(1, Math.ceil(article.content.split(' ').length / 200));
-    const wordCount = article.meta?.word_count ?? article.content.split(' ').length;
+    const wordCount = article.word_count;
+    const readTime = Math.max(1, Math.ceil(wordCount / 200));
     const bookmarkKey = `bookmark:${article.id}`;
-    const [bookmarked, setBookmarked] = useState<boolean>(() => {
-        if (typeof window === 'undefined') return false;
-        return localStorage.getItem(bookmarkKey) === '1';
-    });
+    const [bookmarked, setBookmarked] = useState(false);
+    useEffect(() => {
+        setBookmarked(localStorage.getItem(bookmarkKey) === '1');
+    }, [bookmarkKey]);
 
     const toggleBookmark = () => {
         const next = !bookmarked;
@@ -81,31 +82,6 @@ export default function ArticleShow({ whatsappUrl, preview, article, related, tr
 
     return (
         <PublicLayout>
-            <Head title={preview.title}>
-                {article.meta?.meta_description ? (
-                    <meta name="description" content={article.meta.meta_description} />
-                ) : undefined}
-                {article.meta?.meta_keywords ? (
-                    <meta name="keywords" content={article.meta.meta_keywords} />
-                ) : undefined}
-                {article.meta?.canonical_url ? (
-                    <link rel="canonical" href={article.meta.canonical_url} />
-                ) : undefined}
-                <meta property="og:type" content="article" />
-                <meta property="og:site_name" content={preview.site} />
-                <meta property="og:title" content={preview.title} />
-                <meta property="og:description" content={preview.description} />
-                <meta property="og:url" content={preview.url} />
-                <meta property="og:image" content={preview.image} />
-                <meta property="og:image:alt" content={article.title} />
-                <meta name="twitter:card" content="summary_large_image" />
-                <meta name="twitter:title" content={preview.title} />
-                <meta name="twitter:description" content={preview.description} />
-                <meta name="twitter:image" content={preview.image} />
-                {article.published_at ? (
-                    <meta property="article:published_time" content={article.published_at} />
-                ) : undefined}
-            </Head>
 
             <div className="mx-auto max-w-7xl px-4 py-8">
                 <div className="grid gap-10 lg:grid-cols-3">
@@ -136,9 +112,10 @@ export default function ArticleShow({ whatsappUrl, preview, article, related, tr
                         {/* Featured Image — above heading */}
                         {article.featured_image_url && (
                             <div className="mb-5 overflow-hidden rounded-xl">
-                                <img
+                                <NewsImage variants={article.variants}
                                     src={article.featured_image_url}
-                                    alt={article.title}
+                                    fetchPriority="high"
+                                    alt={article.meta?.image_alt || article.title}
                                     className="w-full object-cover"
                                 />
                             </div>
@@ -154,24 +131,29 @@ export default function ArticleShow({ whatsappUrl, preview, article, related, tr
                             {article.author && (
                                 <span className="flex items-center gap-1.5">
                                     <User className="size-4" />
-                                    <strong className="text-gray-700 dark:text-gray-300">{article.author.name}</strong>
+                                    <Link className="font-bold text-gray-700 dark:text-gray-300" href={`/author/${article.author_slug}`}>{article.author.name}</Link>
                                 </span>
                             )}
                             {article.published_at && (
                                 <span className="flex items-center gap-1.5">
                                     <Calendar className="size-4" />
-                                    {new Date(article.published_at).toLocaleDateString('en-US', {
-                                        month: 'long', day: 'numeric', year: 'numeric',
-                                    })}
+                                    <time dateTime={article.published_at}>{new Date(article.published_at).toLocaleDateString('en-US', {
+                                        timeZone: 'Asia/Kolkata', month: 'long', day: 'numeric', year: 'numeric',
+                                    })}</time>
                                 </span>
+                            )}
+                            {article.published_at && article.updated_at && article.updated_at > article.published_at && (
+                                <time dateTime={article.updated_at}>
+                                    Updated {new Date(article.updated_at).toLocaleDateString('en-US', { timeZone: 'Asia/Kolkata', dateStyle: 'medium' })}
+                                </time>
                             )}
                             <span className="flex items-center gap-1.5">
                                 <Clock className="size-4" />
-                                {readTime} min read · {wordCount.toLocaleString()} words
+                                {readTime} min read · {wordCount.toLocaleString('en-US')} words
                             </span>
                             <span className="flex items-center gap-1.5">
                                 <Eye className="size-4" />
-                                {article.views.toLocaleString()} views
+                                {article.views.toLocaleString('en-US')} views
                             </span>
                         </div>
 
