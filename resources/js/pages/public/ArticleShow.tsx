@@ -1,3 +1,4 @@
+import NewsThumbnail from '@/components/public/NewsThumbnail';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { Clock, Eye, Calendar, User, Tag, ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
@@ -42,13 +43,7 @@ function RelatedCard({ article }: { article: ArticleCard }) {
     return (
         <Link href={`/news/${article.slug}`} className="group block">
             <div className="overflow-hidden rounded-lg bg-gray-100 dark:bg-gray-800">
-                {article.featured_image_url ? (
-                    <img src={article.featured_image_url} alt={article.title} loading="lazy" decoding="async" className="h-36 w-full object-cover transition duration-300 group-hover:scale-105" />
-                ) : (
-                    <div className="flex h-36 items-center justify-center" style={{ backgroundColor: cat ? `${cat.color}18` : '#f3f4f6' }}>
-                        <span className="text-3xl font-black text-gray-300">{article.title[0]}</span>
-                    </div>
-                )}
+                <NewsThumbnail src={article.featured_image_url} alt={article.title} loading="lazy" decoding="async" className="h-36 w-full object-cover transition duration-300 group-hover:scale-105" />
             </div>
             {cat && <div className="mt-2"><CategoryBadge category={cat} /></div>}
             <h4 className="mt-1.5 line-clamp-2 text-sm font-semibold leading-snug transition group-hover:text-red-600 dark:group-hover:text-red-400">

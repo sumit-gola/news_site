@@ -1,3 +1,4 @@
+import NewsThumbnail from '@/components/public/NewsThumbnail';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Search, Clock, Eye, X } from 'lucide-react';
 import { useState } from 'react';
@@ -44,16 +45,7 @@ function ResultItem({ article, query }: { article: ArticleCard; query: string })
             className="group flex gap-4 rounded-xl border border-gray-100 bg-white p-4 shadow-sm transition hover:shadow-md dark:border-gray-800 dark:bg-gray-900"
         >
             <div className="size-24 shrink-0 overflow-hidden rounded-lg bg-gray-100 dark:bg-gray-800">
-                {article.featured_image_url ? (
-                    <img src={article.featured_image_url} alt={article.title} className="size-full object-cover transition group-hover:scale-105" />
-                ) : (
-                    <div
-                        className="flex size-full items-center justify-center text-xl font-black"
-                        style={{ backgroundColor: cat ? `${cat.color}18` : '#f3f4f6', color: cat ? `${cat.color}80` : '#d1d5db' }}
-                    >
-                        {article.title[0]}
-                    </div>
-                )}
+                <NewsThumbnail src={article.featured_image_url} alt={article.title} className="size-full object-cover transition group-hover:scale-105" />
             </div>
             <div className="flex-1 min-w-0">
                 {cat && (

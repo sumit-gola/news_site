@@ -1,3 +1,4 @@
+import NewsThumbnail from '@/components/public/NewsThumbnail';
 import { Head, Link, router } from '@inertiajs/react';
 import { Search, Filter, X, Clock, Eye, TrendingUp, Flame, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -47,14 +48,8 @@ function ArticleRow({ article }: { article: ArticleCard }) {
             className="group relative flex overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm transition hover:border-gray-200 hover:shadow-md dark:border-gray-800 dark:bg-gray-900">
             <div className="absolute inset-y-0 left-0 w-0.5 rounded-l-xl bg-red-500 opacity-0 transition-opacity group-hover:opacity-100" />
             <div className="my-3 ml-3 shrink-0">
-                {article.featured_image_url ? (
-                    <img src={article.featured_image_url} alt={article.title}
+                <NewsThumbnail src={article.featured_image_url} alt={article.title}
                         className="h-[90px] w-32 rounded-lg object-cover transition group-hover:brightness-95" />
-                ) : (
-                    <div className="flex h-[90px] w-32 items-center justify-center rounded-lg bg-gray-100 text-3xl font-black text-gray-300 dark:bg-gray-800 dark:text-gray-600">
-                        {article.title[0]}
-                    </div>
-                )}
             </div>
             <div className="flex min-w-0 flex-1 flex-col justify-between gap-1 py-3 pl-3 pr-4">
                 <div className="flex flex-wrap items-center gap-1.5">

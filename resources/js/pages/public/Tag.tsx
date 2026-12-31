@@ -1,3 +1,4 @@
+import NewsThumbnail from '@/components/public/NewsThumbnail';
 import { Head, Link, router } from '@inertiajs/react';
 import React from 'react';
 import PublicLayout from '@/layouts/public-layout';
@@ -57,13 +58,7 @@ export default function TagPage({ tag, articles, filters = {} }: Props) {
                             <React.Fragment key={article.id}>
                             <article className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
                                 <Link href={`/news/${article.slug}`} className="block overflow-hidden rounded-lg">
-                                    {article.featured_image_url ? (
-                                        <img src={article.featured_image_url} alt={article.title} className="h-44 w-full object-cover" />
-                                    ) : (
-                                        <div className="flex h-44 w-full items-center justify-center bg-gray-100 text-4xl font-black text-gray-300 dark:bg-gray-800 dark:text-gray-600">
-                                            {article.title[0]}
-                                        </div>
-                                    )}
+                                    <NewsThumbnail src={article.featured_image_url} alt={article.title} className="h-44 w-full object-cover" />
                                 </Link>
                                 <h3 className="mt-3 line-clamp-2 text-lg font-bold leading-snug">
                                     <Link href={`/news/${article.slug}`} className="hover:text-red-600">{article.title}</Link>

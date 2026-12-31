@@ -1,3 +1,4 @@
+import NewsThumbnail from '@/components/public/NewsThumbnail';
 import { Head, Link, router } from '@inertiajs/react';
 import { Clock, Eye, BookOpen, TrendingUp, Calendar, Newspaper, BookMarked } from 'lucide-react';
 import PublicPagination from '@/components/public/PublicPagination';
@@ -63,14 +64,8 @@ function ArticleRow({ article }: { article: ArticleCard }) {
 
             {/* thumbnail */}
             <div className="my-3 ml-3 shrink-0">
-                {article.featured_image_url ? (
-                    <img src={article.featured_image_url} alt={article.title}
+                <NewsThumbnail src={article.featured_image_url} alt={article.title}
                         className="h-[90px] w-32 rounded-lg object-cover transition group-hover:brightness-95" />
-                ) : (
-                    <div className="flex h-[90px] w-32 items-center justify-center rounded-lg bg-gray-100 text-3xl font-black text-gray-300 dark:bg-gray-800 dark:text-gray-600">
-                        {article.title[0]}
-                    </div>
-                )}
             </div>
 
             {/* content */}

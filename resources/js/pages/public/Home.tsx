@@ -1,3 +1,4 @@
+import NewsThumbnail from '@/components/public/NewsThumbnail';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { Clock, Eye, ChevronLeft, ChevronRight, Flame, TrendingUp, Radio } from 'lucide-react';
 import { useState, useEffect, useCallback } from 'react';
@@ -108,14 +109,7 @@ function HeroSlider({ articles }: { articles: HomeArticle[] }) {
                     key={a.id}
                     className={`absolute inset-0 transition-opacity duration-700 ${i === current ? 'opacity-100' : 'opacity-0'}`}
                 >
-                    {a.featured_image_url ? (
-                        <img src={a.featured_image_url} alt={a.title} fetchPriority={i === 0 ? 'high' : 'low'} className="size-full object-cover" />
-                    ) : (
-                        <div
-                            className="size-full"
-                            style={{ background: `linear-gradient(135deg, ${a.categories?.[0]?.color ?? '#dc2626'}44, #111827)` }}
-                        />
-                    )}
+                    <NewsThumbnail src={a.featured_image_url} alt={a.title} fetchPriority={i === 0 ? 'high' : 'low'} className="size-full object-cover" />
                 </div>
             ))}
 
@@ -264,18 +258,12 @@ function TrendingBar({ articles }: { articles: HomeArticle[] }) {
 
 // ── Card Variants ─────────────────────────────────────────────────────────────
 
-function MiniCard({ article, color }: { article: HomeArticle; color?: string | null }) {
+function MiniCard({ article }: { article: HomeArticle }) {
     const cat = article.categories?.[0];
     return (
         <Link href={`/news/${article.slug}`} className="group flex gap-3 rounded-lg p-2 transition hover:bg-gray-50 dark:hover:bg-gray-800/60">
             <div className="size-20 shrink-0 overflow-hidden rounded-lg bg-gray-100 dark:bg-gray-800">
-                {article.featured_image_url ? (
-                    <img src={article.featured_image_url} alt={article.title} loading="lazy" decoding="async" className="size-full object-cover transition group-hover:scale-105" />
-                ) : (
-                    <div className="flex size-full items-center justify-center" style={{ backgroundColor: `${color ?? '#dc2626'}18` }}>
-                        <span className="text-lg font-black" style={{ color: `${color ?? '#dc2626'}50` }}>{article.title[0]}</span>
-                    </div>
-                )}
+                <NewsThumbnail src={article.featured_image_url} alt={article.title} loading="lazy" decoding="async" className="size-full object-cover transition group-hover:scale-105" />
             </div>
             <div className="flex-1 min-w-0">
                 {cat && <CategoryBadge category={cat} small />}
@@ -305,13 +293,7 @@ function CategorySection({ group }: { group: CategoryGroup }) {
                 <div className="lg:col-span-2">
                     <Link href={`/news/${main.slug}`} className="group block h-full overflow-hidden rounded-xl bg-white shadow-sm transition hover:shadow-md dark:bg-gray-900">
                         <div className="relative overflow-hidden">
-                            {main.featured_image_url ? (
-                                <img src={main.featured_image_url} alt={main.title} loading="lazy" decoding="async" className="h-64 w-full object-cover transition duration-500 group-hover:scale-105" />
-                            ) : (
-                                <div className="flex h-64 items-center justify-center" style={{ backgroundColor: `${group.color ?? '#dc2626'}15` }}>
-                                    <span className="text-7xl font-black" style={{ color: `${group.color ?? '#dc2626'}30` }}>{main.title[0]}</span>
-                                </div>
-                            )}
+                            <NewsThumbnail src={main.featured_image_url} alt={main.title} loading="lazy" decoding="async" className="h-64 w-full object-cover transition duration-500 group-hover:scale-105" />
                             <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
                             <div className="absolute bottom-0 left-0 right-0 p-4">
                                 <h3 className="line-clamp-3 text-base font-bold leading-snug text-white transition group-hover:text-red-300">
@@ -334,7 +316,7 @@ function CategorySection({ group }: { group: CategoryGroup }) {
                 {/* Side list */}
                 <div className="lg:col-span-3">
                     <div className="space-y-1">
-                        {rest.map((a) => <MiniCard key={a.id} article={a} color={group.color} />)}
+                        {rest.map((a) => <MiniCard key={a.id} article={a} />)}
                     </div>
                 </div>
             </div>
@@ -424,7 +406,7 @@ export default function Home({ latest, trending, editorPicks, categoryGroups }: 
                             <div className="grid gap-4 md:grid-cols-2">
                                 {latest.map((article) => (
                                     <React.Fragment key={article.id}>
-                                        <MiniCard article={article} color={article.categories?.[0]?.color} />
+                                        <MiniCard article={article} />
                                     </React.Fragment>
                                 ))}
                             </div>
@@ -434,7 +416,7 @@ export default function Home({ latest, trending, editorPicks, categoryGroups }: 
                             <SectionHeader title="Editor Picks" />
                             <div className="space-y-2 rounded-2xl border border-gray-100 bg-white p-3 shadow-sm dark:border-gray-800 dark:bg-gray-900">
                                 {editorPicks.map((article) => (
-                                    <MiniCard key={article.id} article={article} color={article.categories?.[0]?.color} />
+                                    <MiniCard key={article.id} article={article} />
                                 ))}
                             </div>
                         </aside>

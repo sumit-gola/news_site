@@ -1,3 +1,4 @@
+import NewsThumbnail from '@/components/public/NewsThumbnail';
 import { Head, Link, router } from '@inertiajs/react';
 import { Clock, Eye, TrendingUp, Flame, Tag as TagIcon, ArrowRight, BookOpen, ChevronRight as Chevron, LayoutGrid, Rows3 } from 'lucide-react';
 import { useState } from 'react';
@@ -52,15 +53,8 @@ function ArticleRow({ article, accent }: { article: ArticleCard; accent: string 
 
             {/* thumbnail */}
             <div className="my-3 ml-3 shrink-0">
-                {article.featured_image_url ? (
-                    <img src={article.featured_image_url} alt={article.title}
+                <NewsThumbnail src={article.featured_image_url} alt={article.title}
                         className="h-[90px] w-32 rounded-lg object-cover transition group-hover:brightness-95" />
-                ) : (
-                    <div className="flex h-[90px] w-32 items-center justify-center rounded-lg text-3xl font-black"
-                        style={{ background: `${accent}15`, color: `${accent}50` }}>
-                        {article.title[0]}
-                    </div>
-                )}
             </div>
 
             {/* content */}
@@ -117,15 +111,8 @@ function ArticleGridCard({ article, accent }: { article: ArticleCard; accent: st
         <Link href={`/news/${article.slug}`}
             className="group flex flex-col overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm transition hover:border-gray-200 hover:shadow-md dark:border-gray-800 dark:bg-gray-900">
             <div className="relative overflow-hidden">
-                {article.featured_image_url ? (
-                    <img src={article.featured_image_url} alt={article.title}
+                <NewsThumbnail src={article.featured_image_url} alt={article.title}
                         className="h-40 w-full object-cover transition duration-300 group-hover:scale-105" />
-                ) : (
-                    <div className="flex h-40 items-center justify-center text-4xl font-black"
-                        style={{ background: `${accent}15`, color: `${accent}40` }}>
-                        {article.title[0]}
-                    </div>
-                )}
                 {isNew && <span className="absolute top-2 left-2 rounded bg-red-500 px-1.5 py-0.5 text-[9px] font-bold text-white">NEW</span>}
                 {article.views > 3000 && (
                     <span className="absolute top-2 right-2 flex items-center gap-0.5 rounded bg-amber-500 px-1.5 py-0.5 text-[9px] font-bold text-white">
