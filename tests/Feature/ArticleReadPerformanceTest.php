@@ -44,13 +44,22 @@ test('homepage category cards keep the latest four published articles without lo
         ->where('latest.5.slug', 'story-2')
         ->missing('featured')
         ->missing('latest.0.thumbnail_url')
-        ->has('categoryGroups', 2)
-        ->has('categoryGroups.0.articles', 4)
-        ->where('categoryGroups.0.articles.0.slug', 'story-7')
-        ->where('categoryGroups.0.articles.3.slug', 'story-4')
-        ->where('categoryGroups.1.articles.0.slug', 'story-7')
-        ->missing('categoryGroups.0.articles.0.content')
-        ->missing('categoryGroups.0.articles.0.pivot'));
+        ->missing('editorPicks')
+        ->missing('categoryGroups')
+        ->reloadOnly('editorPicks', fn (Assert $block) => $block
+            ->has('editorPicks', 4)
+            ->missing('latest')
+            ->missing('categoryGroups'))
+        ->reloadOnly('categoryGroups', fn (Assert $block) => $block
+            ->missing('editorPicks')
+            ->missing('trending')
+            ->has('categoryGroups', 2)
+            ->has('categoryGroups.0.articles', 4)
+            ->where('categoryGroups.0.articles.0.slug', 'story-7')
+            ->where('categoryGroups.0.articles.3.slug', 'story-4')
+            ->where('categoryGroups.1.articles.0.slug', 'story-7')
+            ->missing('categoryGroups.0.articles.0.content')
+            ->missing('categoryGroups.0.articles.0.pivot')));
 
     $this->get(route('public.search', ['q' => 'Story 5']))
         ->assertOk()

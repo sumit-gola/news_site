@@ -1,5 +1,5 @@
 import NewsThumbnail from '@/components/public/NewsThumbnail';
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, usePage, WhenVisible, router } from '@inertiajs/react';
 import { Clock, Eye, ChevronLeft, ChevronRight, Flame, TrendingUp, Radio } from 'lucide-react';
 import { useState, useEffect, useCallback } from 'react';
 import React from 'react';
@@ -15,8 +15,8 @@ interface CategoryGroup extends Category {
 interface Props {
     latest: HomeArticle[];
     trending: HomeArticle[];
-    editorPicks: HomeArticle[];
-    categoryGroups: CategoryGroup[];
+    editorPicks?: HomeArticle[];
+    categoryGroups?: CategoryGroup[];
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -80,19 +80,22 @@ function BreakingTicker({ articles }: { articles: HomeArticle[] }) {
 
 function HeroSlider({ articles }: { articles: HomeArticle[] }) {
     const [current, setCurrent] = useState(0);
+    const [previous, setPrevious] = useState<number | null>(null);
     const [animating, setAnimating] = useState(false);
 
     const goTo = useCallback((idx: number) => {
         if (animating) return;
         setAnimating(true);
+        setPrevious(current);
         setCurrent(idx);
         setTimeout(() => setAnimating(false), 500);
-    }, [animating]);
+    }, [animating, current]);
 
     const prev = useCallback(() => goTo(current === 0 ? articles.length - 1 : current - 1), [current, articles.length, goTo]);
     const next = useCallback(() => goTo((current + 1) % articles.length), [current, articles.length, goTo]);
 
     useEffect(() => {
+        if (articles.length < 2) return;
         const t = setInterval(next, 7000);
         return () => clearInterval(t);
     }, [next]);
@@ -104,12 +107,12 @@ function HeroSlider({ articles }: { articles: HomeArticle[] }) {
     return (
         <div className="relative h-[420px] overflow-hidden rounded-2xl bg-gray-900 md:h-[500px]">
             {/* Slides */}
-            {articles.map((a, i) => (
+            {articles.map((a, i) => (i === current || i === previous || i === (current + 1) % articles.length) && (
                 <div
                     key={a.id}
                     className={`absolute inset-0 transition-opacity duration-700 ${i === current ? 'opacity-100' : 'opacity-0'}`}
                 >
-                    <NewsThumbnail src={a.featured_image_url} alt={a.title} fetchPriority={i === 0 ? 'high' : 'low'} className="size-full object-cover" />
+                    <NewsThumbnail src={a.featured_image_url} alt={a.title} fetchPriority={i === current ? 'high' : 'low'} className="size-full object-cover" />
                 </div>
             ))}
 
@@ -285,7 +288,7 @@ function CategorySection({ group }: { group: CategoryGroup }) {
     const [main, ...rest] = group.articles;
 
     return (
-        <section>
+        <section style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 420px' }}>
             <SectionHeader title={group.name} color={group.color} href={`/category/${group.slug}`} />
 
             <div className="grid gap-4 lg:grid-cols-5">
@@ -360,6 +363,27 @@ function MostRead({ articles }: { articles: HomeArticle[] }) {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
+function HomeBlock({ name, children }: {
+    name: 'editorPicks' | 'categoryGroups';
+    children: React.ReactNode;
+}) {
+    const placeholder = (
+        <div role="status" className="h-96 animate-pulse rounded-2xl bg-gray-100 motion-reduce:animate-none dark:bg-gray-800">
+            <span className="sr-only">Loading stories?</span>
+        </div>
+    );
+
+    return (
+        <WhenVisible data={name} buffer={300} fallback={placeholder}>
+            {children ?? (
+                <button type="button" className="p-4 text-red-600" onClick={() => router.reload({ only: [name] })}>
+                    Retry loading stories
+                </button>
+            )}
+        </WhenVisible>
+    );
+}
+
 export default function Home({ latest, trending, editorPicks, categoryGroups }: Props) {
     const { navCategories } = usePage<{ navCategories: Category[] }>().props;
     const [email, setEmail] = useState('');
@@ -399,7 +423,7 @@ export default function Home({ latest, trending, editorPicks, categoryGroups }: 
                     </div>
                 )}
 
-                {(latest.length > 0 || editorPicks.length > 0) && (
+                {latest.length > 0 && (
                     <div className="mt-10 grid gap-8 lg:grid-cols-3">
                         <section className="lg:col-span-2">
                             <SectionHeader title="Latest Stories" href="/news" />
@@ -414,58 +438,66 @@ export default function Home({ latest, trending, editorPicks, categoryGroups }: 
 
                         <aside>
                             <SectionHeader title="Editor Picks" />
-                            <div className="space-y-2 rounded-2xl border border-gray-100 bg-white p-3 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-                                {editorPicks.map((article) => (
-                                    <MiniCard key={article.id} article={article} />
-                                ))}
-                            </div>
+                            <HomeBlock name="editorPicks">
+                                {editorPicks && (
+                                    <div className="space-y-2 rounded-2xl border border-gray-100 bg-white p-3 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+                                        {editorPicks.map((article) => (
+                                            <MiniCard key={article.id} article={article} />
+                                        ))}
+                                    </div>
+                                )}
+                            </HomeBlock>
                         </aside>
                     </div>
                 )}
 
 
                 {/* Category sections + Most Read sidebar */}
-                {categoryGroups.length > 0 && (
-                    <div className="mt-10 grid gap-10 lg:grid-cols-3">
-                        {/* Main content */}
-                        <div className="space-y-12 lg:col-span-2">
-                            {categoryGroups.map((group) => (
-                                <CategorySection key={group.id} group={group} />
-                            ))}
-                        </div>
-
-                        {/* Right sidebar */}
-                        <div className="space-y-8">
-                            <MostRead articles={trending} />
-
-
-                            {/* Category browser */}
-                            {navCategories.length > 0 && (
-                                <div className="rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
-                                    <div className="border-b border-gray-100 px-4 py-3 dark:border-gray-800">
-                                        <h2 className="text-sm font-black uppercase tracking-wider">Browse Topics</h2>
-                                    </div>
-                                    <div className="flex flex-wrap gap-2 p-4">
-                                        {navCategories.map((cat) => (
-                                            <Link
-                                                key={cat.id}
-                                                href={`/category/${cat.slug}`}
-                                                className="rounded-full px-3 py-1.5 text-xs font-semibold text-white transition hover:opacity-80"
-                                                style={{ backgroundColor: cat.color ?? '#6366f1' }}
-                                            >
-                                                {cat.icon && <span className="mr-1">{cat.icon}</span>}
-                                                {cat.name}
-                                            </Link>
-                                        ))}
-                                    </div>
+                {latest.length > 0 && (
+                    <HomeBlock name="categoryGroups">
+                        {categoryGroups && categoryGroups.length > 0 && (
+                            <div className="mt-10 grid gap-10 lg:grid-cols-3">
+                                {/* Main content */}
+                                <div className="space-y-12 lg:col-span-2">
+                                    {categoryGroups.map((group) => (
+                                        <CategorySection key={group.id} group={group} />
+                                    ))}
                                 </div>
-                            )}
-                        </div>
-                    </div>
+
+                                {/* Right sidebar */}
+                                <div className="space-y-8">
+                                    <MostRead articles={trending} />
+
+
+                                    {/* Category browser */}
+                                    {navCategories.length > 0 && (
+                                        <div className="rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
+                                            <div className="border-b border-gray-100 px-4 py-3 dark:border-gray-800">
+                                                <h2 className="text-sm font-black uppercase tracking-wider">Browse Topics</h2>
+                                            </div>
+                                            <div className="flex flex-wrap gap-2 p-4">
+                                                {navCategories.map((cat) => (
+                                                    <Link
+                                                        key={cat.id}
+                                                        href={`/category/${cat.slug}`}
+                                                        className="rounded-full px-3 py-1.5 text-xs font-semibold text-white transition hover:opacity-80"
+                                                        style={{ backgroundColor: cat.color ?? '#6366f1' }}
+                                                    >
+                                                        {cat.icon && <span className="mr-1">{cat.icon}</span>}
+                                                        {cat.name}
+                                                    </Link>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+                    </HomeBlock>
                 )}
 
                 {/* Empty state */}
-                {!latest.length && !categoryGroups.length && (
+                {!latest.length && (
                     <div className="mt-24 text-center text-gray-400">
                         <Flame className="mx-auto mb-4 size-14 opacity-20" />
                         <p className="text-xl font-bold">No published articles yet.</p>

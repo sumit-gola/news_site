@@ -77,20 +77,20 @@ class PublicController extends Controller
             ->makeHidden(['featured_image', 'pivot'])
             ->toArray();
 
-        $latest = $this->articleCards()->select($columns)
+        $latest = fn () => $this->articleCards()->select($columns)
             ->with('categories:id,name,color,slug')
             ->limit(6)
             ->get()
             ->map($cardData);
 
-        $trending = $this->articleCards()->select($columns)
+        $trending = fn () => $this->articleCards()->select($columns)
             ->with('categories:id,name,color,slug')
             ->orderByDesc('views')
             ->limit(10)
             ->get()
             ->map($cardData);
 
-        $editorPicks = $this->articleCards()->select($columns)
+        $editorPicks = fn () => $this->articleCards()->select($columns)
             ->with('categories:id,name,color,slug')
             ->inRandomOrder()
             ->limit(4)
@@ -98,7 +98,7 @@ class PublicController extends Controller
             ->map($cardData);
 
         // Load the top four articles per category in one eager-load query.
-        $categoryGroups = Category::active()
+        $categoryGroups = fn () => Category::active()
             ->whereNull('parent_id')
             ->orderBy('order')
             ->limit(6)
@@ -118,8 +118,8 @@ class PublicController extends Controller
         return Inertia::render('public/Home', [
             'latest'         => $latest,
             'trending'       => $trending,
-            'editorPicks'    => $editorPicks,
-            'categoryGroups' => $categoryGroups,
+            'editorPicks'    => Inertia::optional($editorPicks),
+            'categoryGroups' => Inertia::optional($categoryGroups),
             'navCategories'  => fn () => $this->navCategories(),
         ]);
     }
