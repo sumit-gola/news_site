@@ -45,6 +45,9 @@
         @inertiaHead
     </head>
     <body class="font-sans antialiased">
+        @if (str_starts_with($page['component'], 'public/'))
+            @include('news-preloader')
+        @endif
         @inertia
     </body>
 </html>

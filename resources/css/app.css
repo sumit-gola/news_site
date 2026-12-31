@@ -341,3 +341,11 @@
 .ticker-track:hover {
     animation-play-state: paused;
 }
+
+/* Keep Inertia's single progress indicator and scope branding to public pages. */
+body:has(#news-main) #nprogress .bar { background: #dc2626; }
+body:has(#news-main) #nprogress .peg { box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+    body:has(#news-main) #nprogress .bar { transition: none !important; transform: none !important; }
+    #news-main [data-slot="skeleton"] { animation: none; }
+}

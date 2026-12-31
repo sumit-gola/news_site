@@ -1,15 +1,28 @@
 import { Link, usePage } from '@inertiajs/react';
 import { Home, List, Search, UserCircle } from 'lucide-react';
-import { type ReactNode } from 'react';
-import type { Auth, Category } from '@/types';
+import { useEffect } from 'react';
+import type { ReactNode } from 'react';
+import PageLoader from '@/components/loading/PageLoader';
 import PublicHeader from '@/components/public/PublicHeader';
+import { usePageLoading } from '@/hooks/use-page-loading';
+import type { Auth, Category } from '@/types';
 
 interface Props {
     children: ReactNode;
 }
 
 export default function PublicLayout({ children }: Props) {
-    const { auth, access, navCategories } = usePage<{ auth: Auth; access: string[]; navCategories: Category[] }>().props;
+    const { access, navCategories, auth } = usePage<{
+        auth: Auth;
+        access: string[];
+        navCategories: Category[];
+    }>().props;
+    const pending = usePageLoading();
+
+    useEffect(() => {
+        document.dispatchEvent(new Event('news:ready'));
+    }, []);
+
     const accountUrl = access.length ? '/dashboard' : '/settings/profile';
     const categories: Category[] = navCategories ?? [];
 
@@ -19,7 +32,13 @@ export default function PublicLayout({ children }: Props) {
             <PublicHeader navCategories={categories} />
 
             {/* ── Page Content ─────────────────────────────────────────────── */}
-            <main>{children}</main>
+            <span className="sr-only" role="status">{pending ? 'Loading news…' : ''}</span>
+            <main id="news-main" className="relative" aria-busy={!!pending}>
+                <div inert={!!pending} className={pending ? 'invisible' : undefined}>
+                    {children}
+                </div>
+                {pending && <PageLoader destination={pending} />}
+            </main>
 
             {/* ── Footer ───────────────────────────────────────────────────── */}
             <footer className="mt-16 border-t border-gray-200 bg-gray-950 text-gray-400 dark:border-gray-800">
