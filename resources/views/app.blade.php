@@ -1,6 +1,5 @@
-@php($seo = $page['props']['seo'] ?? null)
 <!DOCTYPE html>
-<html lang="{{ $seo['lang'] ?? str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => ($appearance ?? 'system') == 'dark'])>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => ($appearance ?? 'system') == 'dark'])>
     <head>
         <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-PGRFNW7T"></script>
         <script>
@@ -10,10 +9,8 @@
         </script>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        @if ($seo)
-            @include('article-preview')
-        @else
-            <meta inertia name="robots" content="noindex,nofollow">
+        @if ($page['component'] === 'public/ArticleShow')
+            @include('article-preview', ['preview' => $page['props']['preview']])
         @endif
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
@@ -43,26 +40,21 @@
             }
         </style>
 
-        <title inertia>{{ $seo['title'] ?? config('app.name', 'Laravel') }}</title>
+        <title inertia>{{ $page['props']['preview']['title'] ?? config('app.name', 'Laravel') }}</title>
 
         <link rel="icon" href="/logo5.png" type="image/png">
         <link rel="icon" href="/logo5.webp" type="image/webp">
         <link rel="apple-touch-icon" href="/logo5.png">
 
         <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600&display=swap" rel="stylesheet" />
+        <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600" rel="stylesheet" />
 
         @viteReactRefresh
-        @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
-        @if ($seo && !auth()->check())
-            @inertiaHead
-        @else
-            @php($__inertiaSsrDispatched = true)
-            @php($__inertiaSsrResponse = null)
-        @endif
+        @vite(['resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
+        @inertiaHead
     </head>
     <body class="font-sans antialiased">
-        @if ($seo && ! $__inertiaSsrResponse)
+        @if (str_starts_with($page['component'], 'public/'))
             @include('news-preloader')
         @endif
         @inertia

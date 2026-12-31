@@ -1,3 +1,4 @@
+import { Head } from '@inertiajs/react';
 import PublicLayout from '@/layouts/public-layout';
 type StaticPageData = {
     slug: string;
@@ -13,6 +14,9 @@ type Props = {
 export default function StaticPage({ page }: Props) {
     return (
         <PublicLayout>
+            <Head title={page.title}>
+                <meta name="description" content={page.description} />
+            </Head>
 
             <div className="mx-auto max-w-4xl px-4 py-10">
 

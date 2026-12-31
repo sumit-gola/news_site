@@ -47,8 +47,6 @@ export default function CreateArticle({ categories, tags, languages = { en: 'Eng
         featured_image: '',
         use_thumbnail_as_featured: false,
         language: 'en',
-        noindex: '0',
-        image_alt: '',
         published_at: '',
         category_ids: [],
         tag_names: [],

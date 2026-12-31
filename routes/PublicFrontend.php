@@ -7,9 +7,6 @@ use Illuminate\Support\Facades\Route;
 
 // ── Public Frontend Routes ────────────────────────────────────────────────────
 
-Route::get('/{file}.xml', \App\Http\Controllers\SitemapController::class)
-    ->where('file', 'sitemap|(?:sitemap-(?:articles|pages|categories|authors|tags)|news-sitemap)(?:-[0-9]+)?');
-
 Route::get('/', [PublicController::class, 'home'])->name('home');
 Route::get('/news', [PublicController::class, 'news'])->name('news.index');
 Route::get('/news/{article:slug}', [PublicController::class, 'show'])->name('news.show');

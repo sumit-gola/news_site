@@ -1,6 +1,5 @@
-import { Link, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { Clock, Eye, BookOpen, TrendingUp, Calendar, Newspaper, BookMarked } from 'lucide-react';
-import NewsImage from '@/components/public/NewsImage';
 import PublicPagination from '@/components/public/PublicPagination';
 import PublicLayout from '@/layouts/public-layout';
 import type { ArticleCard, Paginated } from '@/types';
@@ -29,12 +28,12 @@ function fmt(date: string) {
     if (d === 0) return 'Today';
     if (d === 1) return 'Yesterday';
     if (d < 7) return `${d}d ago`;
-    return new Date(date).toLocaleDateString('en-US', { timeZone: 'Asia/Kolkata', month: 'short', day: 'numeric', year: 'numeric' });
+    return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 function fmtViews(n: number) {
     if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
     if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
-    return n.toLocaleString('en-US');
+    return n.toLocaleString();
 }
 
 /* gradient seed from name */
@@ -65,7 +64,7 @@ function ArticleRow({ article }: { article: ArticleCard }) {
             {/* thumbnail */}
             <div className="my-3 ml-3 shrink-0">
                 {article.featured_image_url ? (
-                    <NewsImage variants={article.variants} sizes="(max-width: 640px) 50vw, 360px" src={article.featured_image_url} alt={article.title}
+                    <img src={article.featured_image_url} alt={article.title}
                         className="h-[90px] w-32 rounded-lg object-cover transition group-hover:brightness-95" />
                 ) : (
                     <div className="flex h-[90px] w-32 items-center justify-center rounded-lg bg-gray-100 text-3xl font-black text-gray-300 dark:bg-gray-800 dark:text-gray-600">
@@ -189,6 +188,9 @@ export default function AuthorPage({ author, stats, mostRead, authorCategories, 
 
     return (
         <PublicLayout>
+            <Head title={`${author.name} — Author`}>
+                <meta name="description" content={`Read articles by ${author.name}. ${stats.total_articles} published articles.`} />
+            </Head>
 
             {/* ── Author hero banner ────────────────────────────── */}
             <div className="border-b border-gray-100 bg-gradient-to-br from-gray-50 to-white dark:border-gray-800 dark:from-gray-950 dark:to-gray-900">
@@ -228,7 +230,7 @@ export default function AuthorPage({ author, stats, mostRead, authorCategories, 
                             </div>
                             <h1 className="mt-1.5 text-3xl font-black tracking-tight">{author.name}</h1>
                             <p className="mt-1 max-w-xl text-sm text-gray-600 dark:text-gray-400">
-                                {author.bio}
+                                {author.bio ?? 'Staff journalist covering breaking stories and in-depth reporting.'}
                             </p>
 
                             {/* category tags */}
@@ -252,7 +254,7 @@ export default function AuthorPage({ author, stats, mostRead, authorCategories, 
                         {/* stats strip */}
                         <div className="flex shrink-0 flex-wrap gap-px overflow-hidden rounded-2xl border border-gray-200 bg-gray-200 shadow-sm dark:border-gray-700 dark:bg-gray-700">
                             {[
-                                { icon: Newspaper, label: 'Articles', value: stats.total_articles.toLocaleString('en-US') },
+                                { icon: Newspaper, label: 'Articles', value: stats.total_articles.toLocaleString() },
                                 { icon: Eye,       label: 'Total Views', value: fmtViews(stats.total_views) },
                             ].map(({ icon: Icon, label, value }) => (
                                 <div key={label} className="flex flex-col items-center gap-0.5 bg-white px-6 py-4 dark:bg-gray-900">

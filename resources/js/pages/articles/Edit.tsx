@@ -54,9 +54,7 @@ export default function EditArticle({ article, categories, tags, languages = { e
         title:                    article.title,
         slug:                     article.slug,
         content:                  article.content,
-        language: article.meta?.language ?? article.language ?? (/\p{Script=Devanagari}/u.test(article.title) ? 'hi' : 'en'),
-        noindex: article.meta?.noindex ? '1' : '0',
-        image_alt: article.meta?.image_alt ?? '',
+        language:                 article.language ?? 'en',
         thumbnail:                null,
         featured_image:           article.featured_image_url ?? article.featured_image ?? '',
         use_thumbnail_as_featured: false,
@@ -276,7 +274,7 @@ export default function EditArticle({ article, categories, tags, languages = { e
                             previewUrl={`/articles/${article.id}/preview`}
                         />
 
-                        <ArticleSeoFields articleId={article.id} data={data} onChange={setData} />
+                        <ArticleSeoFields data={data} onChange={setData} />
                     </div>
 
                     {/* ════ RIGHT: Single panel ════ */}

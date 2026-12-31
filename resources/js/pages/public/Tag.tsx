@@ -1,6 +1,5 @@
-import { Link, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import React from 'react';
-import NewsImage from '@/components/public/NewsImage';
 import PublicLayout from '@/layouts/public-layout';
 import type { ArticleCard, Paginated, Tag } from '@/types';
 
@@ -24,6 +23,9 @@ export default function TagPage({ tag, articles, filters = {} }: Props) {
 
     return (
         <PublicLayout>
+            <Head title={`${tag.name} — Tag`}>
+                <meta name="description" content={`Read latest stories tagged with ${tag.name}.`} />
+            </Head>
 
             <div className="mx-auto max-w-6xl px-4 py-8">
 
@@ -56,7 +58,7 @@ export default function TagPage({ tag, articles, filters = {} }: Props) {
                             <article className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
                                 <Link href={`/news/${article.slug}`} className="block overflow-hidden rounded-lg">
                                     {article.featured_image_url ? (
-                                        <NewsImage variants={article.variants} sizes="(max-width: 640px) 50vw, 360px" src={article.featured_image_url} alt={article.title} loading="lazy" className="h-44 w-full object-cover" />
+                                        <img src={article.featured_image_url} alt={article.title} className="h-44 w-full object-cover" />
                                     ) : (
                                         <div className="flex h-44 w-full items-center justify-center bg-gray-100 text-4xl font-black text-gray-300 dark:bg-gray-800 dark:text-gray-600">
                                             {article.title[0]}

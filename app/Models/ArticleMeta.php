@@ -11,7 +11,6 @@ class ArticleMeta extends Model
 
     protected $fillable = [
         'article_id',
-        'language', 'image_alt', 'noindex',
         'meta_title',
         'meta_description',
         'meta_keywords',
@@ -22,7 +21,6 @@ class ArticleMeta extends Model
     ];
 
     protected $casts = [
-        'noindex' => 'boolean',
         'read_time' => 'integer',
         'word_count' => 'integer',
     ];

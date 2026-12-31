@@ -1,7 +1,6 @@
-import { Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Search, Clock, Eye, X } from 'lucide-react';
 import { useState } from 'react';
-import NewsImage from '@/components/public/NewsImage';
 import PublicLayout from '@/layouts/public-layout';
 import type { ArticleCard, Category, Paginated } from '@/types';
 
@@ -17,7 +16,7 @@ function timeAgo(date: string) {
     const d = Math.floor(diff / 86400000);
     if (d === 0) return 'Today';
     if (d === 1) return 'Yesterday';
-    return new Date(date).toLocaleDateString('en-US', { timeZone: 'Asia/Kolkata', month: 'short', day: 'numeric', year: 'numeric' });
+    return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 function highlightText(text: string, keyword: string) {
@@ -46,7 +45,7 @@ function ResultItem({ article, query }: { article: ArticleCard; query: string })
         >
             <div className="size-24 shrink-0 overflow-hidden rounded-lg bg-gray-100 dark:bg-gray-800">
                 {article.featured_image_url ? (
-                    <NewsImage variants={article.variants} sizes="(max-width: 640px) 50vw, 360px" src={article.featured_image_url} alt={article.title} className="size-full object-cover transition group-hover:scale-105" />
+                    <img src={article.featured_image_url} alt={article.title} className="size-full object-cover transition group-hover:scale-105" />
                 ) : (
                     <div
                         className="flex size-full items-center justify-center text-xl font-black"
@@ -86,7 +85,7 @@ function ResultItem({ article, query }: { article: ArticleCard; query: string })
                     )}
                     <span className="flex items-center gap-1">
                         <Eye className="size-3" />
-                        {article.views.toLocaleString('en-US')}
+                        {article.views.toLocaleString()}
                     </span>
                 </div>
             </div>
@@ -152,7 +151,7 @@ export default function SearchPage({ results, query: initialQuery, filters = {},
 
     return (
         <PublicLayout>
-            <h1 className="sr-only">Search news</h1>
+            <Head title={initialQuery ? `"${initialQuery}" — Search` : 'Search — NewsPortal'} />
 
             <div className="mx-auto max-w-4xl px-4 py-10">
                 {/* Big search bar */}

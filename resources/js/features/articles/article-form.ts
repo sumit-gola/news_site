@@ -3,8 +3,6 @@ export type ArticleFormData = {
     slug: string;
     content: string;
     language: string;
-    image_alt: string;
-    noindex: string;
     thumbnail: File | null;
     featured_image: File | string;
     use_thumbnail_as_featured: boolean;

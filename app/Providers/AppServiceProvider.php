@@ -38,17 +38,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        foreach ([Article::class, Category::class, \App\Models\ArticleMeta::class, \App\Models\Tag::class, \App\Models\Page::class, \App\Models\User::class] as $model) {
-            $invalidate = static function ($record) {
-                if ($record instanceof \App\Models\User && !$record->wasChanged('name') && $record->exists) {
-                    return;
-                }
-                DB::afterCommit(fn () => \App\Services\PublicCache::invalidate());
-            };
-            $model::saved($invalidate);
-            $model::deleted($invalidate);
-        }
-
         $this->registerPolicies();
         $this->configureDefaults();
     }

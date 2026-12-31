@@ -77,7 +77,7 @@ class ArticleApiController extends Controller
             ->where('slug', $slug)
             ->firstOrFail();
 
-        Article::withoutTimestamps(fn () => $article->increment('views'));
+        $article->increment('views');
 
         return new ArticleResource($article);
     }

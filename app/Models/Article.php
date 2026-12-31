@@ -86,7 +86,7 @@ class Article extends Model
     public function scopePublished($query)
     {
         return $query->where('status', 'published')
-                     ->where('published_at', '<=', now())
+                     ->whereNotNull('published_at')
                      ->orderByDesc('published_at');
     }
 
@@ -222,7 +222,7 @@ class Article extends Model
      */
     public function getReadTimeAttribute(): int
     {
-        $wordCount = $this->word_count;
+        $wordCount = str_word_count(strip_tags($this->content));
         return (int) ceil($wordCount / 200); // 200 words per minute average
     }
 
@@ -231,7 +231,7 @@ class Article extends Model
      */
     public function getWordCountAttribute(): int
     {
-        return preg_match_all('/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/u', html_entity_decode(strip_tags((string) $this->content)));
+        return str_word_count(strip_tags($this->content));
     }
 
     /**

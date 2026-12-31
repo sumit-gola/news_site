@@ -82,9 +82,6 @@ export type Tag = {
 };
 
 export type ArticleMeta = {
-    language?: string | null;
-    noindex?: boolean;
-    image_alt?: string | null;
     id: number;
     article_id: number;
     meta_title: string | null;
@@ -140,7 +137,6 @@ export type Page = {
 };
 
 export type Article = {
-    variants?: import('@/components/public/NewsImage').Variants | null;
     id: number;
     title: string;
     slug: string;
@@ -165,7 +161,7 @@ export type Article = {
     permissions?: ArticlePermissions;
 };
 
-export type ArticleCard = Pick<Article, 'variants' |
+export type ArticleCard = Pick<Article,
     'id' | 'title' | 'slug' | 'excerpt' | 'featured_image_url' | 'views' | 'published_at' | 'updated_at'
 > & {
     author?: Pick<User, 'id' | 'name'> | null;

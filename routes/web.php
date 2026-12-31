@@ -88,7 +88,6 @@ Route::middleware(['auth'])->group(function () {
     // ── Article Management ──
     Route::get('articles', [ArticleController::class, 'index'])->name('articles.index');
     Route::get('articles/create', [ArticleController::class, 'create'])->name('articles.create');
-    Route::post('articles/check-headline', [ArticleController::class, 'checkHeadline'])->middleware('throttle:30,1')->name('articles.check-headline');
     Route::post('articles/preview', [ArticleController::class, 'preview'])->name('articles.preview');
     Route::post('articles', [ArticleController::class, 'store'])->name('articles.store');
     Route::get('articles/{article}', [ArticleController::class, 'show'])->name('articles.show');

@@ -124,25 +124,6 @@ class ArticleController extends Controller
         ]);
     }
 
-    public function checkHeadline(Request $request): JsonResponse
-    {
-        $data = $request->validate(['title' => 'required|string|max:255', 'id' => 'nullable|integer']);
-        $editing = isset($data['id']) ? Article::findOrFail($data['id']) : null;
-        if ($editing) {
-            $this->authorize('update', $editing);
-        } else {
-            $this->authorize('create', Article::class);
-        }
-
-        $duplicate = Article::published()->reorder()
-            ->when($editing, fn ($q) => $q->whereKeyNot($editing->id))
-            ->where(fn ($q) => $q->where('title', $data['title'])
-                ->orWhereHas('meta', fn ($meta) => $meta->where('meta_title', $data['title'])))
-            ->exists();
-
-        return response()->json(['duplicate' => $duplicate]);
-    }
-
     public function preview(Request $request): JsonResponse
     {
         $this->authorize('create', Article::class);
@@ -238,7 +219,7 @@ class ArticleController extends Controller
         $this->authorize('view', $article);
 
         if ($article->isPublished()) {
-            Article::withoutTimestamps(fn () => $article->increment('views'));
+            $article->increment('views');
         }
 
         $comments = auth()->user()->hasPermission('comments.manage') ? Comment::withTrashed()
@@ -316,7 +297,6 @@ class ArticleController extends Controller
         // Sync tags
         $this->syncTags($article, $validated['tag_names'] ?? null);
 
-        \App\Services\PublicCache::invalidate();
         ActivityLog::record('updated', 'updated', $article);
 
         return back()->with('success', 'Article updated successfully.');
@@ -529,10 +509,7 @@ class ArticleController extends Controller
             'thumbnail'                  => ['nullable'],
             'featured_image'             => ['nullable'],
             'use_thumbnail_as_featured'  => ['nullable', 'boolean'],
-            'language' => ['nullable', 'in:en,hi'],
-            'image_alt' => ['nullable', 'string', 'max:255'],
-            'noindex' => ['sometimes', 'boolean'],
-            'meta_title' => ['nullable', 'string', 'max:255'],
+            'meta_title'                 => ['nullable', 'string', 'max:60'],
             'meta_description'           => ['nullable', 'string', 'max:160'],
             'meta_keywords'              => ['nullable', 'string'],
             'og_image'                   => ['nullable', 'string'],
@@ -638,7 +615,7 @@ class ArticleController extends Controller
     {
         $metaTitle = $this->normalizeOptionalValue($validated['meta_title'] ?? null);
         if ($metaTitle === null) {
-            $metaTitle = trim($validated['title']);
+            $metaTitle = Str::limit(trim($validated['title']), 60, '');
         }
 
         $metaDescription = $this->normalizeOptionalValue($validated['meta_description'] ?? null);
@@ -647,7 +624,6 @@ class ArticleController extends Controller
         }
 
         return [
-            ...array_intersect_key($validated, array_flip(['language', 'image_alt', 'noindex'])),
             'meta_title'       => $metaTitle,
             'meta_description' => $metaDescription,
             'meta_keywords'    => $this->normalizeOptionalValue($validated['meta_keywords'] ?? null),

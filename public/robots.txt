@@ -1,5 +1,2 @@
 User-agent: *
 Disallow:
-
-Sitemap: https://tejyugnews.com/sitemap.xml
-Sitemap: https://tejyugnews.com/news-sitemap.xml
