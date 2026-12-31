@@ -159,7 +159,26 @@ class PublicController extends Controller
             ->get(['id', 'parent_id', 'user_id', 'body', 'guest_name', 'created_at'])
             ->map(fn (Comment $c) => $this->serializeComment($c, true));
 
+        // The editor also stores the raw featured image path as a default OG image.
+        $custom = trim((string) $article->meta?->og_image);
+        $image = $custom && $custom !== $article->featured_image
+            ? $custom
+            : (trim((string) $article->thumbnail) ?: ($article->featured_image_url ?: '/logo5.png'));
+        if (str_starts_with($image, '//')) {
+            $image = request()->getScheme().':'.$image;
+        } elseif (! Str::startsWith($image, ['https://', 'http://', '/', 'storage/'])) {
+            $image = 'storage/'.$image;
+        }
+        $summary = trim((string) $article->meta?->meta_description) ?: (trim((string) $article->excerpt) ?: $article->content);
+
         return Inertia::render('public/ArticleShow', [
+            'preview' => [
+                'title' => trim((string) $article->meta?->meta_title) ?: $article->title,
+                'description' => Str::of(html_entity_decode(strip_tags($summary), ENT_QUOTES | ENT_HTML5, 'UTF-8'))->squish()->limit(200)->toString(),
+                'image' => url($image),
+                'url' => url(trim((string) $article->meta?->canonical_url) ?: request()->url()),
+                'site' => config('app.name'),
+            ],
             'article'       => array_merge($article->toArray(), [
                 'author_slug' => $article->author ? $this->authorSlug($article->author) : null,
             ]),

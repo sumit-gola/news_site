@@ -9,6 +9,9 @@
         </script>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        @if ($page['component'] === 'public/ArticleShow')
+            @include('article-preview', ['preview' => $page['props']['preview']])
+        @endif
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
         {{-- Inline script to detect system dark mode preference and apply it immediately --}}
@@ -37,7 +40,7 @@
             }
         </style>
 
-        <title inertia>{{ config('app.name', 'Laravel') }}</title>
+        <title inertia>{{ $page['props']['preview']['title'] ?? config('app.name', 'Laravel') }}</title>
 
         <link rel="icon" href="/logo5.png" type="image/png">
         <link rel="icon" href="/logo5.webp" type="image/webp">

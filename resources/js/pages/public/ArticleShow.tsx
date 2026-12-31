@@ -7,6 +7,7 @@ import PublicLayout from '@/layouts/public-layout';
 import type { Article, ArticleCard, Category } from '@/types';
 
 interface Props {
+    preview: { title: string; description: string; image: string; url: string; site: string };
     article: Article;
     related: ArticleCard[];
     trending: ArticleCard[];
@@ -59,9 +60,8 @@ function RelatedCard({ article }: { article: ArticleCard }) {
     );
 }
 
-export default function ArticleShow({ article, related, trending, comments, commentsCount }: Props) {
+export default function ArticleShow({ preview, article, related, trending, comments, commentsCount }: Props) {
     const { navCategories } = usePage<{ navCategories: Category[] }>().props;
-    const pageUrl   = typeof window !== 'undefined' ? window.location.href : '';
     const readTime  = article.meta?.read_time ?? Math.max(1, Math.ceil(article.content.split(' ').length / 200));
     const wordCount = article.meta?.word_count ?? article.content.split(' ').length;
     const bookmarkKey = `bookmark:${article.id}`;
@@ -80,7 +80,7 @@ export default function ArticleShow({ article, related, trending, comments, comm
 
     return (
         <PublicLayout>
-            <Head title={article.meta?.meta_title ?? article.title}>
+            <Head title={preview.title}>
                 {article.meta?.meta_description ? (
                     <meta name="description" content={article.meta.meta_description} />
                 ) : undefined}
@@ -90,15 +90,17 @@ export default function ArticleShow({ article, related, trending, comments, comm
                 {article.meta?.canonical_url ? (
                     <link rel="canonical" href={article.meta.canonical_url} />
                 ) : undefined}
-                {/* Open Graph */}
-                <meta property="og:title" content={article.meta?.meta_title ?? article.title} />
-                {article.meta?.meta_description ? (
-                    <meta property="og:description" content={article.meta.meta_description} />
-                ) : undefined}
-                {(article.meta?.og_image ?? article.featured_image_url) ? (
-                    <meta property="og:image" content={(article.meta?.og_image ?? article.featured_image_url) as string} />
-                ) : undefined}
                 <meta property="og:type" content="article" />
+                <meta property="og:site_name" content={preview.site} />
+                <meta property="og:title" content={preview.title} />
+                <meta property="og:description" content={preview.description} />
+                <meta property="og:url" content={preview.url} />
+                <meta property="og:image" content={preview.image} />
+                <meta property="og:image:alt" content={article.title} />
+                <meta name="twitter:card" content="summary_large_image" />
+                <meta name="twitter:title" content={preview.title} />
+                <meta name="twitter:description" content={preview.description} />
+                <meta name="twitter:image" content={preview.image} />
                 {article.published_at ? (
                     <meta property="article:published_time" content={article.published_at} />
                 ) : undefined}
@@ -174,7 +176,7 @@ export default function ArticleShow({ article, related, trending, comments, comm
 
                         {/* Share (top) */}
                         <div className="mt-4">
-                            <ShareButtons title={article.title} url={article.meta?.canonical_url || pageUrl} />
+                            <ShareButtons title={article.title} url={preview.url} />
                             <button
                                 onClick={toggleBookmark}
                                 className={`mt-3 rounded-full px-3 py-1.5 text-xs font-semibold transition ${bookmarked ? 'bg-red-600 text-white' : 'border border-gray-300 text-gray-600 hover:border-red-400 hover:text-red-600 dark:border-gray-700 dark:text-gray-300'}`}
@@ -209,7 +211,7 @@ export default function ArticleShow({ article, related, trending, comments, comm
 
                         {/* Share (bottom) */}
                         <div className="mt-6 border-t border-gray-200 pt-6 dark:border-gray-700">
-                            <ShareButtons title={article.title} url={article.meta?.canonical_url || pageUrl} />
+                            <ShareButtons title={article.title} url={preview.url} />
                         </div>
 
                         {/* Author Card */}
