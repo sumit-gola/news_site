@@ -305,7 +305,7 @@ export default function AuthorPage({ author, stats, mostRead, authorCategories, 
                             </div>
                         )}
 
-                        <PublicPagination data={articles} roundedDisabled={false} />
+                        <PublicPagination data={articles} />
                     </div>
 
                     {/* ══ SIDEBAR ════════════════════════════════════════ */}

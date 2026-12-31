@@ -1,7 +1,8 @@
-import NewsThumbnail from '@/components/public/NewsThumbnail';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Search, Clock, Eye, X } from 'lucide-react';
 import { useState } from 'react';
+import PublicPagination from '@/components/public/PublicPagination';
+import NewsThumbnail from '@/components/public/NewsThumbnail';
 import PublicLayout from '@/layouts/public-layout';
 import type { ArticleCard, Category, Paginated } from '@/types';
 
@@ -82,34 +83,6 @@ function ResultItem({ article, query }: { article: ArticleCard; query: string })
                 </div>
             </div>
         </Link>
-    );
-}
-
-function Pagination({ data }: { data: Paginated<ArticleCard> }) {
-    if (data.last_page <= 1) return null;
-
-    return (
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
-            {data.links.map((link, i) => {
-                if (!link.url) {
-                    return (
-                        <span key={i} className="px-3 py-2 text-sm text-gray-400" dangerouslySetInnerHTML={{ __html: link.label }} />
-                    );
-                }
-                return (
-                    <Link
-                        key={i}
-                        href={link.url}
-                        className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
-                            link.active
-                                ? 'bg-red-600 text-white'
-                                : 'border border-gray-200 text-gray-600 hover:border-red-400 hover:text-red-600 dark:border-gray-700 dark:text-gray-400'
-                        }`}
-                        dangerouslySetInnerHTML={{ __html: link.label }}
-                    />
-                );
-            })}
-        </div>
     );
 }
 
@@ -224,7 +197,7 @@ export default function SearchPage({ results, query: initialQuery, filters = {},
                     ))}
                 </div>
 
-                {results && <Pagination data={results} />}
+                {results && <PublicPagination data={results} />}
 
 
                 {/* Empty / initial state */}

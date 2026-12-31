@@ -1,6 +1,7 @@
-import NewsThumbnail from '@/components/public/NewsThumbnail';
 import { Head, Link, router } from '@inertiajs/react';
 import React from 'react';
+import PublicPagination from '@/components/public/PublicPagination';
+import NewsThumbnail from '@/components/public/NewsThumbnail';
 import PublicLayout from '@/layouts/public-layout';
 import type { ArticleCard, Paginated, Tag } from '@/types';
 
@@ -72,16 +73,7 @@ export default function TagPage({ tag, articles, filters = {} }: Props) {
                 )}
 
 
-                <div className="mt-8 flex flex-wrap gap-2">
-                    {articles.links.map((link, idx) => (
-                        <Link
-                            key={`${link.label}-${idx}`}
-                            href={link.url ?? '#'}
-                            className={`rounded-md px-3 py-1.5 text-sm ${link.active ? 'bg-red-600 text-white' : 'border border-gray-300 dark:border-gray-700'} ${!link.url ? 'pointer-events-none opacity-50' : ''}`}
-                            dangerouslySetInnerHTML={{ __html: link.label }}
-                        />
-                    ))}
-                </div>
+                <PublicPagination data={articles} />
 
             </div>
         </PublicLayout>
