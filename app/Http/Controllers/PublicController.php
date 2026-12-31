@@ -192,49 +192,63 @@ class PublicController extends Controller
     {
         abort_unless($category->is_active, 404);
 
-        $articles = $this->articleCards()
+        // The route binding already resolved the category. Use the indexed pivot directly.
+        $feed = fn () => Article::published()
+            ->join('article_category as ac', 'ac.article_id', '=', 'articles.id')
+            ->where('ac.category_id', $category->id);
+
+        $articles = fn () => $feed()
+            ->select(['articles.id', 'articles.user_id', 'articles.title', 'articles.slug',
+                'articles.excerpt', 'articles.featured_image', 'articles.views', 'articles.published_at', 'articles.updated_at'])
             ->with(['author:id,name', 'categories:id,name,color,slug'])
-            ->whereHas('categories', fn ($q) => $q->where('categories.id', $category->id))
-            ->when($request->get('tag'), fn ($q, $slug) => $q->whereHas('tags', fn ($tq) => $tq->where('slug', $slug)))
+            ->when($request->get('tag'), fn ($q, $slug) => $q->whereHas('tags', fn ($tags) => $tags->where('slug', $slug)))
             ->when($request->get('sort') === 'popular', fn ($q) => $q->reorder('views', 'desc'))
-            ->when($request->get('sort') === 'oldest',  fn ($q) => $q->reorder('published_at', 'asc'))
+            ->when($request->get('sort') === 'oldest', fn ($q) => $q->reorder('published_at', 'asc'))
+            ->orderByDesc('articles.id')
             ->paginate(12)
             ->withQueryString()
-            ->through(fn (Article $a) => $this->articleCardData($a));
+            ->through(fn (Article $item) => $item->setAppends(['featured_image_url'])
+                ->makeHidden(['featured_image', 'user_id'])->toArray());
 
-        $category->load(['parent:id,name,slug', 'children' => fn ($q) => $q->where('is_active', true)->orderBy('order')]);
+        // Share one cache read across props and skip it entirely on partial visits.
+        $sidebar = function () use ($category) {
+            static $data;
 
-        // Trending articles in this category (sidebar)
-        $trending = $this->articleCards()
-            ->with('categories:id,name,color,slug')
-            ->whereHas('categories', fn ($q) => $q->where('categories.id', $category->id))
-            ->orderByDesc('views')
-            ->limit(6)
-            ->get()
-            ->map(fn (Article $a) => $this->articleCardData($a));
-
-        // Other active root categories (sidebar)
-        $otherCategories = Category::active()
-            ->whereNull('parent_id')
-            ->where('id', '!=', $category->id)
-            ->withCount(['articles' => fn ($q) => $q->where('status', 'published')])
-            ->orderByDesc('articles_count')
-            ->limit(10)
-            ->get(['id', 'name', 'slug', 'color', 'icon']);
+            return $data ??= $this->categorySidebar($category);
+        };
 
         return Inertia::render('public/Category', [
-            'category'        => $category,
-            'articles'        => $articles,
-            'filters'         => $request->only(['sort', 'tag']),
-            'tags'            => Tag::query()
-                ->whereHas('articles', fn ($q) => $q->whereHas('categories', fn ($cq) => $cq->where('categories.id', $category->id)))
-                ->orderBy('name')
-                ->limit(30)
-                ->get(['id', 'name', 'slug']),
-            'trending'        => $trending,
-            'otherCategories' => $otherCategories,
-            'navCategories'   => fn () => $this->navCategories(),
+            'category' => fn () => $category->load([
+                'parent:id,name,slug',
+                'children' => fn ($query) => $query->where('is_active', true)
+                    ->select('id', 'parent_id', 'name', 'slug', 'icon'),
+            ]),
+            'articles' => $articles,
+            'filters' => $request->only(['sort', 'tag']),
+            'tags' => fn () => $sidebar()['tags'],
+            'trending' => fn () => $feed()->reorder('views', 'desc')->orderByDesc('published_at')
+                ->limit(6)->get(['articles.id', 'title', 'slug', 'views', 'published_at'])
+                ->map(fn (Article $item) => $item->only(['id', 'title', 'slug', 'views', 'published_at'])),
+            'otherCategories' => fn () => $sidebar()['otherCategories'],
+            'navCategories' => fn () => $sidebar()['navigation'],
         ]);
+    }
+
+    private function categorySidebar(Category $category): array
+    {
+        return Cache::remember("category-sidebar:v1:{$category->id}", 60, function () use ($category) {
+            return [
+                'tags' => Tag::query()
+                    ->whereHas('articles', fn ($query) => $query->published()->reorder()
+                        ->whereHas('categories', fn ($categories) => $categories->whereKey($category->id)))
+                    ->orderBy('name')->limit(30)->get(['id', 'name', 'slug'])->toArray(),
+                'otherCategories' => Category::active()->whereNull('parent_id')->whereKeyNot($category->id)
+                    ->select(['id', 'name', 'slug', 'color', 'icon'])
+                    ->withCount(['articles' => fn ($query) => $query->published()->reorder()])
+                    ->orderByDesc('articles_count')->limit(10)->get()->toArray(),
+                'navigation' => $this->navCategories(),
+            ];
+        });
     }
 
     // ─── Tag Page ──────────────────────────────────────────────────────────────

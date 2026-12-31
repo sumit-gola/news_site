@@ -4,6 +4,7 @@ import { Fragment } from 'react';
 import type { Paginated } from '@/types';
 
 type Props = {
+    only?: string[];
     data: Pick<Paginated<unknown>, 'current_page' | 'last_page' | 'links'>;
 };
 
@@ -16,9 +17,11 @@ const normal =
 function Direction({
     url,
     previous = false,
+    only,
 }: {
     url: string | null;
     previous?: boolean;
+    only?: string[];
 }) {
     const label = previous ? 'Previous' : 'Next';
     const content = (
@@ -30,7 +33,7 @@ function Direction({
     );
 
     return url ? (
-        <Link href={url} rel={previous ? 'prev' : 'next'} className={normal}>
+        <Link only={only} href={url} rel={previous ? 'prev' : 'next'} className={normal}>
             {content}
         </Link>
     ) : (
@@ -43,7 +46,7 @@ function Direction({
     );
 }
 
-export default function PublicPagination({ data }: Props) {
+export default function PublicPagination({ data, only }: Props) {
     const { current_page: current, last_page: last, links } = data;
 
     if (last <= 1) {
@@ -67,7 +70,7 @@ export default function PublicPagination({ data }: Props) {
     return (
         <nav aria-label="Pagination" className="@container mt-8">
             <div className="flex items-center justify-center gap-2 tabular-nums">
-                <Direction url={links[0].url} previous />
+                <Direction only={only} url={links[0].url} previous />
                 <span className="px-2 text-sm text-gray-500 @xl:hidden dark:text-gray-400">
                     Page{' '}
                     <strong className="text-red-600 dark:text-red-400">
@@ -100,6 +103,7 @@ export default function PublicPagination({ data }: Props) {
                                 </span>
                             ) : (
                                 <Link
+                                    only={only}
                                     href={url!}
                                     aria-label={`Page ${label}`}
                                     className={normal}
@@ -110,7 +114,7 @@ export default function PublicPagination({ data }: Props) {
                         </Fragment>
                     ))}
                 </div>
-                <Direction url={links[links.length - 1].url} />
+                <Direction only={only} url={links[links.length - 1].url} />
             </div>
         </nav>
     );

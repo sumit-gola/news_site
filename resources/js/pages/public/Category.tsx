@@ -13,12 +13,15 @@ interface OtherCategory {
     color: string; icon: string | null;
     articles_count: number;
 }
+type TrendingStory = Pick<ArticleCard, 'id' | 'title' | 'slug' | 'published_at' | 'views'>;
+const feedProps = ['articles', 'filters'];
+
 interface Props {
     category: Category & { parent?: Category | null; children?: Category[] };
     articles: Paginated<ArticleCard>;
     tags?: Tag[];
     filters?: { sort?: string | null; tag?: string | null };
-    trending?: ArticleCard[];
+    trending?: TrendingStory[];
     otherCategories?: OtherCategory[];
 }
 
@@ -37,7 +40,7 @@ function fmtV(n: number) {
 }
 
 /* ─── Article row card ───────────────────────────────── */
-function ArticleRow({ article, accent }: { article: ArticleCard; accent: string }) {
+function ArticleRow({ article, accent, lazy }: { article: ArticleCard; lazy: boolean; accent: string }) {
     const cat = article.categories?.[0];
     const readTime = article.meta?.read_time;
     const isNew = article.published_at
@@ -53,7 +56,7 @@ function ArticleRow({ article, accent }: { article: ArticleCard; accent: string 
 
             {/* thumbnail */}
             <div className="my-3 ml-3 shrink-0">
-                <NewsThumbnail src={article.featured_image_url} alt={article.title}
+                <NewsThumbnail loading={lazy ? 'lazy' : 'eager'} decoding="async" src={article.featured_image_url} alt={article.title}
                         className="h-[90px] w-32 rounded-lg object-cover transition group-hover:brightness-95" />
             </div>
 
@@ -103,7 +106,7 @@ function ArticleRow({ article, accent }: { article: ArticleCard; accent: string 
 }
 
 /* ─── Article grid card ──────────────────────────────── */
-function ArticleGridCard({ article, accent }: { article: ArticleCard; accent: string }) {
+function ArticleGridCard({ article, accent, lazy }: { article: ArticleCard; lazy: boolean; accent: string }) {
     const cat = article.categories?.[0];
     const isNew = article.published_at
         ? (Date.now() - new Date(article.published_at).getTime()) < 86400000 * 2 : false;
@@ -111,7 +114,7 @@ function ArticleGridCard({ article, accent }: { article: ArticleCard; accent: st
         <Link href={`/news/${article.slug}`}
             className="group flex flex-col overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm transition hover:border-gray-200 hover:shadow-md dark:border-gray-800 dark:bg-gray-900">
             <div className="relative overflow-hidden">
-                <NewsThumbnail src={article.featured_image_url} alt={article.title}
+                <NewsThumbnail loading={lazy ? 'lazy' : 'eager'} decoding="async" src={article.featured_image_url} alt={article.title}
                         className="h-40 w-full object-cover transition duration-300 group-hover:scale-105" />
                 {isNew && <span className="absolute top-2 left-2 rounded bg-red-500 px-1.5 py-0.5 text-[9px] font-bold text-white">NEW</span>}
                 {article.views > 3000 && (
@@ -138,7 +141,7 @@ function ArticleGridCard({ article, accent }: { article: ArticleCard; accent: st
 }
 
 /* ─── Trending sidebar ───────────────────────────────── */
-function TrendingSidebar({ articles, accent }: { articles: ArticleCard[]; accent: string }) {
+function TrendingSidebar({ articles, accent, category }: { articles: TrendingStory[]; category: Category; accent: string }) {
     if (!articles.length) return null;
     return (
         <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
@@ -148,7 +151,7 @@ function TrendingSidebar({ articles, accent }: { articles: ArticleCard[]; accent
             </div>
             <div className="divide-y divide-gray-100 dark:divide-gray-800">
                 {articles.map((a, i) => {
-                    const cat = a.categories?.[0];
+                    const cat = category;
                     return (
                         <Link key={a.id} href={`/news/${a.slug}`}
                             className="group flex items-start gap-3 p-3.5 transition hover:bg-gray-50 dark:hover:bg-gray-800/60">
@@ -188,7 +191,7 @@ export default function CategoryPage({ category, articles, tags = [], filters = 
         const merged = { sort: selectedSort, tag: selectedTag, ...next };
         if (merged.sort && merged.sort !== 'latest') payload.sort = merged.sort;
         if (merged.tag) payload.tag = merged.tag;
-        router.get(`/category/${category.slug}`, payload, { preserveScroll: true });
+        router.get(`/category/${category.slug}`, payload, { preserveScroll: true, only: feedProps });
     };
 
     return (
@@ -334,29 +337,29 @@ export default function CategoryPage({ category, articles, tags = [], filters = 
                             </div>
                         ) : viewMode === 'list' ? (
                             <div className="flex flex-col gap-2.5">
-                                {articles.data.map((a) => (
+                                {articles.data.map((a, index) => (
                                     <React.Fragment key={a.id}>
-                                        <ArticleRow article={a} accent={accent} />
+                                        <ArticleRow article={a} lazy={index >= 3} accent={accent} />
                                     </React.Fragment>
                                 ))}
                             </div>
                         ) : (
                             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                                {articles.data.map((a) => (
+                                {articles.data.map((a, index) => (
                                     <React.Fragment key={a.id}>
-                                        <ArticleGridCard article={a} accent={accent} />
+                                        <ArticleGridCard article={a} lazy={index >= 3} accent={accent} />
                                     </React.Fragment>
                                 ))}
                             </div>
                         )}
 
-                        <PublicPagination data={articles} />
+                        <PublicPagination data={articles} only={feedProps} />
                     </div>
 
                     {/* ══ SIDEBAR ══════════════════════════════════════ */}
                     <aside className="hidden w-72 shrink-0 space-y-5 lg:block">
 
-                        <TrendingSidebar articles={trending} accent={accent} />
+                        <TrendingSidebar category={category} articles={trending} accent={accent} />
 
 
                         {/* Other categories */}
