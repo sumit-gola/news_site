@@ -9,6 +9,7 @@ use App\Models\Tag;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -83,16 +84,16 @@ class PublicController extends Controller
             ->get()
             ->map($cardData);
 
-        $trending = fn () => $this->articleCards()->select($columns)
-            ->with('categories:id,name,color,slug')
-            ->orderByDesc('views')
+        // The ticker and Most Read list only need headlines and view counts.
+        $trending = fn () => Article::published()
+            ->reorder('views', 'desc')
+            ->orderByDesc('published_at')
             ->limit(10)
-            ->get()
-            ->map($cardData);
+            ->get(['id', 'title', 'slug', 'views'])
+            ->map(fn (Article $article) => $article->only(['id', 'title', 'slug', 'views']));
 
         $editorPicks = fn () => $this->articleCards()->select($columns)
             ->with('categories:id,name,color,slug')
-            ->inRandomOrder()
             ->limit(4)
             ->get()
             ->map($cardData);
@@ -412,39 +413,20 @@ class PublicController extends Controller
 
     private function navCategories(): array
     {
-        $categories = Category::active()
-            ->whereNull('parent_id')
-            ->with('activeChildren')
+        $byParent = Category::active()
             ->orderBy('order')
-            ->get(['id', 'name', 'slug', 'color', 'icon']);
+            ->get(['id', 'parent_id', 'name', 'slug', 'color', 'icon'])
+            ->groupBy('parent_id');
 
-        return $this->mapCategoryChildren($categories);
+        return $this->mapCategoryChildren($byParent, null);
     }
 
-    /**
-     * Recursively map 'activeChildren' → 'children' for frontend consumption.
-     */
-    private function mapCategoryChildren(\Illuminate\Support\Collection $categories): array
+    private function mapCategoryChildren(Collection $byParent, ?int $parentId): array
     {
-        return $categories->map(function (Category $cat) {
-            $data = [
-                'id'    => $cat->id,
-                'name'  => $cat->name,
-                'slug'  => $cat->slug,
-                'color' => $cat->color,
-                'icon'  => $cat->icon,
-            ];
-
-            $children = $cat->relationLoaded('activeChildren')
-                ? $cat->activeChildren
-                : collect();
-
-            $data['children'] = $children->isNotEmpty()
-                ? $this->mapCategoryChildren($children)
-                : [];
-
-            return $data;
-        })->all();
+        return $byParent->get($parentId, collect())->map(fn (Category $category) => [
+            ...$category->only(['id', 'name', 'slug', 'color', 'icon']),
+            'children' => $this->mapCategoryChildren($byParent, $category->id),
+        ])->all();
     }
 
     private function articleCards(): Builder

@@ -8,13 +8,15 @@ import type { ArticleCard, Category } from '@/types';
 
 type HomeArticle = Omit<ArticleCard, 'updated_at' | 'meta'>;
 
+type TrendingArticle = Pick<HomeArticle, 'id' | 'title' | 'slug' | 'views'>;
+
 interface CategoryGroup extends Category {
     articles: HomeArticle[];
 }
 
 interface Props {
     latest: HomeArticle[];
-    trending: HomeArticle[];
+    trending: TrendingArticle[];
     editorPicks?: HomeArticle[];
     categoryGroups?: CategoryGroup[];
 }
@@ -46,7 +48,7 @@ function CategoryBadge({ category, small }: { category: Pick<Category, 'name' | 
 
 // ── Breaking News Ticker ──────────────────────────────────────────────────────
 
-function BreakingTicker({ articles }: { articles: HomeArticle[] }) {
+function BreakingTicker({ articles }: { articles: TrendingArticle[] }) {
     if (!articles.length) return null;
     // Duplicate items for a seamless infinite loop (CSS translateX -50%)
     const items = [...articles, ...articles];
@@ -233,7 +235,7 @@ function LatestSidebar({ articles }: { articles: HomeArticle[] }) {
 
 // ── Trending Bar ──────────────────────────────────────────────────────────────
 
-function TrendingBar({ articles }: { articles: HomeArticle[] }) {
+function TrendingBar({ articles }: { articles: TrendingArticle[] }) {
     if (!articles.length) return null;
     return (
         <div className="flex items-stretch overflow-hidden rounded-xl border border-orange-100 bg-gradient-to-r from-orange-50 to-amber-50 dark:border-orange-900/30 dark:from-orange-950/30 dark:to-amber-950/20">
@@ -329,7 +331,7 @@ function CategorySection({ group }: { group: CategoryGroup }) {
 
 // ── Most Read Panel ───────────────────────────────────────────────────────────
 
-function MostRead({ articles }: { articles: HomeArticle[] }) {
+function MostRead({ articles }: { articles: TrendingArticle[] }) {
     if (!articles.length) return null;
     return (
         <aside className="rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">

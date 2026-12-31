@@ -4,12 +4,16 @@ use App\Models\Article;
 use App\Models\Category;
 use App\Models\Comment;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('homepage category cards keep the latest four published articles without loading article bodies', function () {
     $author = User::factory()->create(['name' => 'News Author']);
     $category = Category::create(['name' => 'News', 'slug' => 'news']);
     $secondCategory = Category::create(['name' => 'More News', 'slug' => 'more-news', 'order' => 1]);
+
+    $child = Category::create(['name' => 'Local', 'slug' => 'local', 'parent_id' => $category->id]);
+    Category::create(['name' => 'City', 'slug' => 'city', 'parent_id' => $child->id]);
 
     foreach (range(1, 7) as $day) {
         $story = $author->articles()->create([
@@ -36,7 +40,10 @@ test('homepage category cards keep the latest four published articles without lo
     ]);
     $draft->categories()->attach($category);
 
-    $this->get(route('home'))->assertOk()->assertInertia(fn (Assert $page) => $page
+    Article::where('slug', 'story-1')->update(['views' => 100]);
+    DB::enableQueryLog();
+    $response = $this->get(route('home'))->assertOk();
+    $response->assertInertia(fn (Assert $page) => $page
         ->component('public/Home')
         ->has('latest', 6)
         ->where('latest.0.slug', 'story-7')
@@ -45,7 +52,17 @@ test('homepage category cards keep the latest four published articles without lo
         ->missing('featured')
         ->missing('latest.0.thumbnail_url')
         ->missing('editorPicks')
+        ->where('navCategories.0.children.0.children.0.slug', 'city')
         ->missing('categoryGroups')
+        ->where('trending.0.slug', 'story-1')
+        ->missing('trending.0.categories')
+        ->missing('trending.0.excerpt'));
+
+    $queries = DB::getQueryLog();
+    DB::disableQueryLog();
+    expect($queries)->toHaveCount(4);
+
+    $response->assertInertia(fn (Assert $page) => $page
         ->reloadOnly('editorPicks', fn (Assert $block) => $block
             ->has('editorPicks', 4)
             ->missing('latest')
