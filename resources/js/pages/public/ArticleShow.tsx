@@ -7,12 +7,14 @@ import CommentSection, { type CommentItem } from '@/components/comments/CommentS
 import PublicLayout from '@/layouts/public-layout';
 import type { Article, ArticleCard, Category } from '@/types';
 
+type RelatedArticle = Pick<ArticleCard, 'id' | 'title' | 'slug' | 'featured_image_url' | 'published_at' | 'categories'>;
+
 interface Props {
     whatsappUrl: string;
     preview: { title: string; description: string; image: string; url: string; site: string };
     article: Article;
-    related: ArticleCard[];
-    trending: ArticleCard[];
+    related: RelatedArticle[];
+    trending: Pick<ArticleCard, 'id' | 'title' | 'slug'>[];
     comments: CommentItem[];
     commentsCount: number;
 }
@@ -38,7 +40,7 @@ function CategoryBadge({ category }: { category: Pick<Category, 'name' | 'slug' 
     );
 }
 
-function RelatedCard({ article }: { article: ArticleCard }) {
+function RelatedCard({ article }: { article: RelatedArticle }) {
     const cat = article.categories?.[0];
     return (
         <Link href={`/news/${article.slug}`} className="group block">
@@ -133,6 +135,7 @@ export default function ArticleShow({ whatsappUrl, preview, article, related, tr
                             <div className="mb-5 overflow-hidden rounded-xl">
                                 <img
                                     src={article.featured_image_url}
+                                    fetchPriority="high"
                                     alt={article.title}
                                     className="w-full object-cover"
                                 />

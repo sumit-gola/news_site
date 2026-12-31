@@ -160,3 +160,48 @@ test('editorial listing keeps summary counts independent of the active status fi
             ->where('articles.data.0.permissions.approve', true)
             ->missing('articles.data.0.content'));
 });
+
+test('article sidebars reuse rankings but refresh headlines and hide unpublished stories', function () {
+    $author = User::factory()->create();
+    $category = Category::create(['name' => 'Sports', 'slug' => 'sports']);
+    $stories = collect(range(1, 3))->map(function ($i) use ($author, $category) {
+        $story = $author->articles()->create([
+            'title' => "Story $i",
+            'slug' => "story-$i",
+            'content' => 'Body',
+            'status' => 'published',
+            'published_at' => now()->subDays($i),
+        ]);
+        $story->categories()->attach($category);
+
+        return $story;
+    });
+
+    DB::enableQueryLog();
+    $this->get(route('news.show', 'story-1'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->has('related', 2)
+        ->where('related.0.slug', 'story-2')
+        ->where('related.0.categories.0.slug', 'sports')
+        ->missing('related.0.content'));
+    $cold = count(DB::getQueryLog());
+    DB::disableQueryLog();
+
+    $stories[0]->update(['title' => 'Updated']);
+    $stories[2]->update(['status' => 'draft']);
+    $category->update(['name' => 'Updated sports']);
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $this->get(route('news.show', 'story-2'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->has('related', 1)
+        ->where('related.0.title', 'Updated')
+        ->has('trending', 1)
+        ->where('trending.0.slug', 'story-1'));
+    $warm = count(DB::getQueryLog());
+    DB::disableQueryLog();
+    expect($warm)->toBeLessThan($cold);
+
+    $this->travel(61)->seconds();
+    $this->get(route('news.show', 'story-2'))->assertInertia(fn (Assert $page) => $page
+        ->where('related.0.categories.0.name', 'Updated sports')
+        ->where('article.views', 2));
+});

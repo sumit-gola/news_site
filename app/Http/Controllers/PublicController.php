@@ -10,6 +10,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -134,19 +135,7 @@ class PublicController extends Controller
         $article->increment('views');
         $article->load(['author:id,name', 'categories:id,name,color,slug', 'tags:id,name,slug', 'meta']);
 
-        $catIds  = $article->categories->pluck('id');
-        $related = $this->articleCards()
-            ->with('categories:id,name,color,slug')
-            ->whereHas('categories', fn ($q) => $q->whereIn('categories.id', $catIds))
-            ->where('id', '!=', $article->id)
-            ->limit(4)
-            ->get();
-
-        $trendingSidebar = $this->articleCards()
-            ->orderByDesc('views')
-            ->where('id', '!=', $article->id)
-            ->limit(6)
-            ->get();
+        $sidebar = $this->articleSidebar($article);
 
         $comments = Comment::approved()
             ->topLevel()
@@ -189,9 +178,9 @@ class PublicController extends Controller
             'article'       => array_merge($article->toArray(), [
                 'author_slug' => $article->author ? $this->authorSlug($article->author) : null,
             ]),
-            'related'       => $related->map(fn (Article $a) => $this->articleCardData($a)),
-            'trending'      => $trendingSidebar->map(fn (Article $a) => $this->articleCardData($a)),
-            'navCategories' => fn () => $this->navCategories(),
+            'related'       => $sidebar['related'],
+            'trending'      => $sidebar['trending'],
+            'navCategories' => $sidebar['navigation'],
             'comments'      => $comments,
             'commentsCount' => Comment::approved()->where('article_id', $article->id)->count(),
         ]);
@@ -410,6 +399,48 @@ class PublicController extends Controller
     }
 
     // ─── Helper ───────────────────────────────────────────────────────────────
+
+    private function articleSidebar(Article $article): array
+    {
+        $categoryIds = $article->categories->pluck('id')->sort()->values();
+        $key = 'article-sidebar:v1:'.sha1($categoryIds->implode(','));
+
+        // Cache one extra candidate so articles sharing a sidebar can exclude themselves.
+        $sidebar = Cache::remember($key, 60, function () use ($categoryIds) {
+            $related = $categoryIds->isEmpty() ? [] : Article::published()
+                ->whereHas('categories', fn ($query) => $query->whereIn('categories.id', $categoryIds))
+                ->with('categories:id,name,color,slug')
+                ->limit(5)
+                ->get(['id'])
+                ->mapWithKeys(fn (Article $item) => [
+                    $item->id => $item->categories->map->only(['id', 'name', 'color', 'slug'])->all(),
+                ])->all();
+
+            return [
+                'related' => $related,
+                'trending' => Article::published()->reorder('views', 'desc')->orderByDesc('published_at')
+                    ->limit(7)->pluck('id')->all(),
+                'navigation' => $this->navCategories(),
+            ];
+        });
+
+        // Recheck publication and fetch current headlines in one query, even on cache hits.
+        $relatedIds = array_keys($sidebar['related']);
+        $ids = array_diff(array_merge($relatedIds, $sidebar['trending']), [$article->id]);
+        $stories = Article::published()->reorder()->whereIn('id', $ids)
+            ->get(['id', 'title', 'slug', 'featured_image', 'published_at'])->keyBy('id');
+
+        return [
+            'related' => collect($relatedIds)->map(fn ($id) => $stories->get($id))->filter()->take(4)
+                ->map(fn (Article $item) => [
+                    ...$item->only(['id', 'title', 'slug', 'featured_image_url', 'published_at']),
+                    'categories' => $sidebar['related'][$item->id],
+                ])->values(),
+            'trending' => collect($sidebar['trending'])->map(fn ($id) => $stories->get($id))->filter()->take(6)
+                ->map(fn (Article $item) => $item->only(['id', 'title', 'slug']))->values(),
+            'navigation' => $sidebar['navigation'],
+        ];
+    }
 
     private function navCategories(): array
     {
