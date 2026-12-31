@@ -12,7 +12,7 @@ class Page extends Model
 {
     use HasFactory, SoftDeletes;
 
-    protected $appends = ['featured_image_url', 'seo_meta'];
+    protected $appends = ['featured_image_url'];
 
     protected $fillable = [
         'title',
@@ -30,15 +30,12 @@ class Page extends Model
         'noindex',
         'order',
         'views',
-        // flat SEO columns
-        'meta_title',
-        'meta_description',
-        'meta_keywords',
-        'og_image',
+        'seo_meta',
         'canonical_url',
     ];
 
     protected $casts = [
+        'seo_meta' => 'array',
         'published_at'  => 'datetime',
         'show_in_menu'  => 'boolean',
         'is_featured'   => 'boolean',
@@ -115,18 +112,12 @@ class Page extends Model
         return asset('storage/' . ltrim($path, '/'));
     }
 
-    /**
-     * Expose a `seo_meta` object for the frontend (assembled from flat columns).
-     */
-    public function getSeoMetaAttribute(): array
+    public function getSeoMetaAttribute(?string $value): array
     {
-        return [
-            'meta_title'       => $this->meta_title,
-            'meta_description' => $this->meta_description,
-            'meta_keywords'    => $this->meta_keywords,
-            'og_image'         => $this->og_image,
-            'canonical_url'    => $this->canonical_url,
-        ];
+        $meta = $this->fromJson($value) ?? [];
+        $meta['canonical_url'] = $this->canonical_url ?? $meta['canonical_url'] ?? null;
+
+        return $meta;
     }
 
     public function isPublished(): bool

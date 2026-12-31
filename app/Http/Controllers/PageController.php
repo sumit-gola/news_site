@@ -83,11 +83,7 @@ class PageController extends Controller
             'is_featured'     => $validated['is_featured'] ?? false,
             'noindex'         => $validated['noindex'] ?? false,
             'order'           => $validated['order'] ?? 0,
-            'meta_title'      => $this->norm($validated['meta_title'] ?? null),
-            'meta_description'=> $this->norm($validated['meta_description'] ?? null),
-            'meta_keywords'   => $this->norm($validated['meta_keywords'] ?? null),
-            'og_image'        => $this->norm($validated['og_image'] ?? null),
-            'canonical_url'   => $this->norm($validated['canonical_url'] ?? null),
+            ...$this->seoAttributes($validated),
         ]);
 
         ActivityLog::record('created', 'Page created', $page);
@@ -134,11 +130,7 @@ class PageController extends Controller
             'is_featured'     => $validated['is_featured'] ?? $page->is_featured,
             'noindex'         => $validated['noindex'] ?? $page->noindex,
             'order'           => $validated['order'] ?? $page->order,
-            'meta_title'      => $this->norm($validated['meta_title'] ?? null),
-            'meta_description'=> $this->norm($validated['meta_description'] ?? null),
-            'meta_keywords'   => $this->norm($validated['meta_keywords'] ?? null),
-            'og_image'        => $this->norm($validated['og_image'] ?? null),
-            'canonical_url'   => $this->norm($validated['canonical_url'] ?? null),
+            ...$this->seoAttributes($validated, $page),
         ]);
 
         ActivityLog::record('updated', 'Page updated', $page);
@@ -257,11 +249,31 @@ class PageController extends Controller
             'meta_description'=> ['nullable', 'string', 'max:160'],
             'meta_keywords'   => ['nullable', 'string', 'max:255'],
             'og_image'        => ['nullable', 'string'],
-            'canonical_url'   => ['nullable', 'url', 'max:500'],
+            'canonical_url'   => ['nullable', 'url', 'max:255'],
         ]);
     }
 
-    private function resolvePublishDate(array $validated, ?Page $page = null): ?\Carbon\Carbon
+    private function seoAttributes(array $validated, ?Page $page = null): array
+    {
+        $meta = $page?->seo_meta ?? [];
+        $canonical = $meta['canonical_url'] ?? null;
+        unset($meta['canonical_url']);
+
+        foreach (['meta_title', 'meta_description', 'meta_keywords', 'og_image'] as $field) {
+            if (array_key_exists($field, $validated)) {
+                $meta[$field] = $this->norm($validated[$field]);
+            }
+        }
+
+        return [
+            'seo_meta' => $meta,
+            'canonical_url' => array_key_exists('canonical_url', $validated)
+                ? $this->norm($validated['canonical_url'])
+                : $canonical,
+        ];
+    }
+
+    private function resolvePublishDate(array $validated, ?Page $page = null): ?\Carbon\CarbonInterface
     {
         if (! empty($validated['published_at'])) {
             return \Carbon\Carbon::parse($validated['published_at']);

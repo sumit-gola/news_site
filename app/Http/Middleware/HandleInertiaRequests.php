@@ -80,13 +80,13 @@ class HandleInertiaRequests extends Middleware
         return Comment::pending()->count();
     }
 
-    private function navCategories(): mixed
+    private function navCategories(): array
     {
         if (!Schema::hasTable('categories')) {
             return [];
         }
 
-        return Cache::remember('nav_categories_tree', 900, function () {
+        return Cache::remember('nav_categories_tree:v2', 900, function (): array {
             return Category::query()
                 ->where('is_active', true)
                 ->whereNull('parent_id')
@@ -97,7 +97,8 @@ class HandleInertiaRequests extends Middleware
                     'children.children.children' => fn ($q) => $q->where('is_active', true)->orderBy('order'),
                     'children.children.children.children' => fn ($q) => $q->where('is_active', true)->orderBy('order'),
                 ])
-                ->get();
+                ->get()
+                ->toArray();
         });
     }
 }

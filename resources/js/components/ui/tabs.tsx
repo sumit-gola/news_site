@@ -63,6 +63,7 @@ function TabsTrigger({ value, className, ...props }: TabsTriggerProps) {
 
     return (
         <button
+            type="button"
             data-slot="tabs-trigger"
             data-state={isActive ? "active" : "inactive"}
             onClick={() => setActiveTab(value)}
