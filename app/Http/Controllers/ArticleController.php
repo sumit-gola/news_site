@@ -46,7 +46,7 @@ class ArticleController extends Controller
             ->select(self::LIST_COLUMNS)
             ->with(['author:id,name', 'categories:id,name', 'tags:id,name'])
             ->when($request->status, fn ($builder) => $builder->where('status', $request->status))
-            ->latest('updated_at')
+            ->latest('created_at')
             ->paginate(15)
             ->withQueryString()
             ->through(fn (Article $article) => $this->serializeArticleForManagement($article, $user));
