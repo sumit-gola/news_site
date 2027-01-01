@@ -69,7 +69,9 @@ class HandleInertiaRequests extends Middleware
             ],
             'navPages' => fn () => $request->routeIs('home', 'news.*', 'public.*')
                 ? Page::published()->inMenu()->orderBy('order')->orderBy('title')->orderBy('id')
-                    ->toBase()->get(['title', 'slug'])->map(fn ($page) => [
+                    ->toBase()->get(['id', 'title', 'slug', 'published_at'])->map(fn ($page) => [
+                        'id' => $page->id,
+                        'publishedAt' => $page->published_at,
                         'label' => $page->title,
                         'href' => route('public.page.show', $page->slug, false),
                     ])->all()

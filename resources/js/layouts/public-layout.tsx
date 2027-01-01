@@ -12,12 +12,16 @@ interface Props {
 }
 
 export default function PublicLayout({ children }: Props) {
-    const { access, navCategories, auth } = usePage<{
+    const { access, navCategories, navPages = [], auth } = usePage<{
         auth: Auth;
         access: string[];
         navCategories: Category[];
+        navPages?: { id: number; label: string; href: string; publishedAt: string }[];
     }>().props;
     const pending = usePageLoading();
+    const latestPages = [...navPages]
+        .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || b.id - a.id)
+        .slice(0, 5);
 
     useEffect(() => {
         document.dispatchEvent(new Event('news:ready'));
@@ -69,22 +73,18 @@ export default function PublicLayout({ children }: Props) {
                             </ul>
                         </div>
 
-                        <div>
-                            <h4 className="mb-3 text-sm font-semibold uppercase tracking-wider text-gray-300">Quick Links</h4>
-                            <ul className="space-y-1.5 text-sm">
-                                <li><Link href="/" className="transition hover:text-white">Home</Link></li>
-                                <li><Link href="/news" className="transition hover:text-white">News</Link></li>
-                                <li><Link href="/search" className="transition hover:text-white">Search</Link></li>
-                                <li><Link href="/about-us" className="transition hover:text-white">About Us</Link></li>
-                                <li><Link href="/contact-us" className="transition hover:text-white">Contact Us</Link></li>
-                                <li><Link href="/privacy-policy" className="transition hover:text-white">Privacy Policy</Link></li>
-                                {auth?.user ? (
-                                    <li><Link href={accountUrl} className="transition hover:text-white">{access.length ? 'Dashboard' : 'My account'}</Link></li>
-                                ) : (
-                                    <li><Link href="/login" className="transition hover:text-white">Sign in</Link></li>
-                                )}
-                            </ul>
-                        </div>
+                        {latestPages.length > 0 && (
+                            <div>
+                                <h4 className="mb-3 text-sm font-semibold uppercase tracking-wider text-gray-300">Quick Links</h4>
+                                <ul className="space-y-1.5 text-sm">
+                                    {latestPages.map(({ href, label }) => (
+                                        <li key={href}>
+                                            <Link href={href} className="transition hover:text-white">{label}</Link>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
                     </div>
 
                     <div className="mt-8 border-t border-gray-800 pt-6 text-center text-xs text-gray-600">
