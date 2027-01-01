@@ -21,17 +21,17 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
 
     // User Management
     Route::get('users', [UserController::class, 'index'])->middleware('permission:users.view')->name('users.index');
-    Route::post('users', [UserController::class, 'store'])->middleware(\App\Http\Middleware\ManageAccess::class)->middleware('permission:users.create')->name('users.store');
-    Route::put('users/{user}', [UserController::class, 'update'])->middleware(\App\Http\Middleware\ManageAccess::class)->middleware('permission:users.edit')->name('users.update');
-    Route::delete('users/{user}', [UserController::class, 'destroy'])->middleware(\App\Http\Middleware\ManageAccess::class)->middleware('permission:users.delete')->name('users.destroy');
-    Route::delete('users', [UserController::class, 'bulkDestroy'])->middleware(\App\Http\Middleware\ManageAccess::class)->middleware('permission:users.delete')->name('users.bulk-destroy');
-    Route::patch('users/{user}/toggle-status', [UserController::class, 'toggleStatus'])->middleware(\App\Http\Middleware\ManageAccess::class)->middleware('permission:users.edit')->name('users.toggle-status');
+    Route::post('users', [UserController::class, 'store'])->middleware('permission:users.create')->name('users.store');
+    Route::put('users/{user}', [UserController::class, 'update'])->middleware('permission:users.edit')->name('users.update');
+    Route::delete('users/{user}', [UserController::class, 'destroy'])->middleware('permission:users.delete')->name('users.destroy');
+    Route::delete('users', [UserController::class, 'bulkDestroy'])->middleware('permission:users.delete')->name('users.bulk-destroy');
+    Route::patch('users/{user}/toggle-status', [UserController::class, 'toggleStatus'])->middleware('permission:users.edit')->name('users.toggle-status');
 
     // Role & Permission Management
     Route::get('roles', [RoleController::class, 'index'])->middleware('permission:roles.view')->name('roles.index');
-    Route::post('roles', [RoleController::class, 'store'])->middleware(\App\Http\Middleware\ManageAccess::class)->middleware('permission:roles.create')->name('roles.store');
-    Route::put('roles/{role}', [RoleController::class, 'update'])->middleware(\App\Http\Middleware\ManageAccess::class)->middleware('permission:roles.edit')->name('roles.update');
-    Route::delete('roles/{role}', [RoleController::class, 'destroy'])->middleware(\App\Http\Middleware\ManageAccess::class)->middleware('permission:roles.delete')->name('roles.destroy');
+    Route::post('roles', [RoleController::class, 'store'])->middleware('permission:roles.create')->name('roles.store');
+    Route::put('roles/{role}', [RoleController::class, 'update'])->middleware('permission:roles.edit')->name('roles.update');
+    Route::delete('roles/{role}', [RoleController::class, 'destroy'])->middleware('permission:roles.delete')->name('roles.destroy');
 
     // Admin publishing shortcut
     Route::get('articles', [ArticleController::class, 'adminIndex'])->name('articles.index');

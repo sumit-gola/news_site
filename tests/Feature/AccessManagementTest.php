@@ -36,6 +36,27 @@ test('admins can access user management without email verification', function ()
     $this->admin->forceFill(['email_verified_at' => null])->save();
     $this->actingAs($this->admin)->get('/admin/users')->assertOk();
     $this->get('/email/verify')->assertNotFound();
+
+    $url = route('admin.users.update', $this->reader);
+    $this->put($url, [
+        'name' => 'Updated', 'email' => $this->reader->email, 'status' => 'active',
+    ])->assertRedirect()->assertSessionHasNoErrors();
+    expect($this->reader->fresh()->name)->toBe('Updated');
+    $this->patch(route('admin.users.toggle-status', $this->admin))->assertForbidden();
+    $this->put(route('admin.roles.update', $this->role), [
+        'display_name' => 'Staff', 'color' => 'blue', 'permissions' => ['users.view'],
+    ])->assertRedirect()->assertSessionHasNoErrors();
+    expect($this->role->fresh()->permissions->pluck('name')->all())->toBe(['users.view']);
+});
+
+test('an unverified admin can delete an unassigned role but a viewer cannot', function () {
+    $this->admin->forceFill(['email_verified_at' => null])->save();
+    $role = Role::create(['name' => 'unused', 'display_name' => 'Unused']);
+    $url = route('admin.roles.destroy', $role);
+
+    $this->actingAs($this->reader)->delete($url)->assertForbidden();
+    $this->actingAs($this->admin)->delete($url)->assertRedirect()->assertSessionHas('success');
+    $this->assertModelMissing($role);
 });
 
 test('self deletion and deactivation are blocked including mixed bulk selections', function () {
@@ -57,7 +78,7 @@ test('delegated managers cannot grant permissions they lack or change an adminis
     ])->assertForbidden();
 });
 
-test('updates support omitted passwords and require verification after email changes', function () {
+test('updates support omitted passwords and clear verification timestamps after email changes', function () {
     $this->actingAs($this->admin)->put(route('admin.users.update', $this->reader), [
         'name' => 'Updated', 'email' => 'changed@example.org', 'status' => 'active', 'role' => 'staff',
     ])->assertRedirect()->assertSessionHasNoErrors();
