@@ -9,7 +9,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PublicController::class, 'home'])->name('home');
 Route::get('/news', [PublicController::class, 'news'])->name('news.index');
-Route::get('/news/{article:slug}', [PublicController::class, 'show'])->name('news.show');
+Route::get('/news/{article:slug}', [PublicController::class, 'show'])
+    ->missing(fn () => redirect()->route('home'))
+    ->name('news.show');
 Route::get('/category/{category:slug}', [PublicController::class, 'category'])->name('public.category.show');
 Route::get('/tag/{tag:slug}', [PublicController::class, 'tag'])->name('public.tag.show');
 Route::get('/author/{authorSlug}', [PublicController::class, 'author'])->name('public.author.show');

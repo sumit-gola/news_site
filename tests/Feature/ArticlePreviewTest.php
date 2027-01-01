@@ -74,3 +74,22 @@ test('the initial share markup identifies the uploaded thumbnail and its actual 
         ->assertSee('rel="image_src" href="'.$image.'"', false)
         ->assertDontSee('<img src="/logo5.webp"', false);
 });
+
+test('unavailable public article links redirect home without recording views', function () {
+    $this->get('/news/missing-story?preview=old')->assertRedirectToRoute('home');
+
+    $article = Article::create([
+        'user_id' => User::factory()->create()->id,
+        'title' => 'Unavailable story',
+        'slug' => 'unavailable-story',
+        'content' => 'Private draft',
+        'status' => 'draft',
+    ]);
+    $url = route('news.show', $article->slug);
+    $this->get($url)->assertRedirectToRoute('home');
+    expect($article->fresh()->views)->toBe(0);
+
+    $article->delete();
+    $this->get($url)->assertRedirectToRoute('home');
+    $this->get('/category/nonexistent')->assertNotFound();
+});

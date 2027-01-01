@@ -8,6 +8,7 @@ use App\Models\Comment;
 use App\Models\Tag;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -129,9 +130,11 @@ class PublicController extends Controller
 
     // ─── Article Detail ───────────────────────────────────────────────────────
 
-    public function show(Article $article): Response
+    public function show(Article $article): Response|RedirectResponse
     {
-        abort_unless($article->status === 'published', 404);
+        if ($article->status !== 'published') {
+            return redirect()->route('home');
+        }
 
         $article->increment('views');
         $article->load(['author:id,name', 'categories:id,name,color,slug', 'tags:id,name,slug', 'meta']);
