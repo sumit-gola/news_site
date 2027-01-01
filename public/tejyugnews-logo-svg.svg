@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 520" width="500" height="520">
+  <defs>
+    
+    <linearGradient id="goldRing" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f7e28b" />
+      <stop offset="40%" stop-color="#d4a437" />
+      <stop offset="70%" stop-color="#f3d87a" />
+      <stop offset="100%" stop-color="#b8860b" />
+    </linearGradient>
+
+    
+    <linearGradient id="badgeBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f15424" />
+      <stop offset="100%" stop-color="#d93814" />
+    </linearGradient>
+
+    
+    <radialGradient id="sunGrad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffd966" />
+      <stop offset="55%" stop-color="#f7941d" />
+      <stop offset="100%" stop-color="#f15424" />
+    </radialGradient>
+
+    
+    <linearGradient id="liveTop" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ff3b1f" />
+      <stop offset="100%" stop-color="#e01e0e" />
+    </linearGradient>
+    <linearGradient id="liveBot" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#cc190a" />
+      <stop offset="100%" stop-color="#a81205" />
+    </linearGradient>
+
+    
+    <clipPath id="innerClip">
+      <circle cx="250" cy="215" r="144" />
+    </clipPath>
+
+    
+    <g id="sunburst">
+      <circle cx="250" cy="158" r="26" fill="url(#sunGrad)" />
+      <g stroke="#ffffff" stroke-width="1.8" stroke-linecap="round">
+        <line x1="250" y1="128" x2="250" y2="112" />
+        <line x1="250" y1="188" x2="250" y2="204" />
+        <line x1="220" y1="158" x2="204" y2="158" />
+        <line x1="280" y1="158" x2="296" y2="158" />
+        <g transform="rotate(15 250 158)">
+          <line x1="250" y1="128" x2="250" y2="114" />
+          <line x1="250" y1="188" x2="250" y2="202" />
+          <line x1="220" y1="158" x2="206" y2="158" />
+          <line x1="280" y1="158" x2="294" y2="158" />
+        </g>
+        <g transform="rotate(30 250 158)">
+          <line x1="250" y1="128" x2="250" y2="112" />
+          <line x1="250" y1="188" x2="250" y2="204" />
+          <line x1="220" y1="158" x2="204" y2="158" />
+          <line x1="280" y1="158" x2="296" y2="158" />
+        </g>
+        <g transform="rotate(45 250 158)">
+          <line x1="250" y1="128" x2="250" y2="115" />
+          <line x1="250" y1="188" x2="250" y2="201" />
+          <line x1="220" y1="158" x2="207" y2="158" />
+          <line x1="280" y1="158" x2="293" y2="158" />
+        </g>
+        <g transform="rotate(60 250 158)">
+          <line x1="250" y1="128" x2="250" y2="112" />
+          <line x1="250" y1="188" x2="250" y2="204" />
+          <line x1="220" y1="158" x2="204" y2="158" />
+          <line x1="280" y1="158" x2="296" y2="158" />
+        </g>
+        <g transform="rotate(75 250 158)">
+          <line x1="250" y1="128" x2="250" y2="114" />
+          <line x1="250" y1="188" x2="250" y2="202" />
+          <line x1="220" y1="158" x2="206" y2="158" />
+          <line x1="280" y1="158" x2="294" y2="158" />
+        </g>
+      </g>
+      
+      <path d="M232,160 C236,156 244,154 251,155 C255,155 258,153 261,153 C263,153 266,155 267,157 C264,158 261,157 259,158 C257,159 256,161 253,162 C249,162 246,160 242,161 C238,162 234,164 231,163 C230,162 231,161 232,160 Z
+               M240,161 L234,167 L237,167 L243,162 Z
+               M254,161 L262,166 L264,165 L257,160 Z
+               M235,158 L228,155 L227,156 L234,160 Z" fill="#ffffff" />
+    </g>
+
+    
+    <g id="badgeBase">
+      <circle cx="250" cy="215" r="144" fill="url(#badgeBg)" />
+      <g clip-path="url(#innerClip)">
+        <rect x="90" y="96" width="320" height="14" fill="#ffffff" />
+        <rect x="90" y="320" width="320" height="14" fill="#ffffff" />
+        <rect x="90" y="86" width="320" height="8" fill="#f7941d" />
+        <rect x="90" y="336" width="320" height="8" fill="#f7941d" />
+        <polygon points="100,110 198,110 100,208" fill="#fff3c4" />
+        <use href="#sunburst" />
+      </g>
+      <circle cx="250" cy="215" r="144" fill="none" stroke="url(#goldRing)" stroke-width="6" />
+    </g>
+  </defs>
+
+  <style>
+    .coin-face {
+      transform-box: view-box;
+      transform-origin: 250px 215px;
+    }
+
+    /* Hindi Side: Visible first, flips to 0 width &amp; hides, then comes back */
+    .face-hindi {
+      animation: showHindi 6s ease-in-out infinite;
+    }
+
+    /* English Side: Hidden first, opens when Hindi hides, then hides again */
+    .face-english {
+      animation: showEnglish 6s ease-in-out infinite;
+    }
+
+    @keyframes showHindi {
+      0%, 35%   { transform: scaleX(1); opacity: 1; }
+      49.9%     { transform: scaleX(0); opacity: 1; }
+      50%, 99.9%{ transform: scaleX(0); opacity: 0; }
+      100%      { transform: scaleX(1); opacity: 1; }
+    }
+
+    @keyframes showEnglish {
+      0%, 49.9% { transform: scaleX(0); opacity: 0; }
+      50%       { transform: scaleX(0); opacity: 1; }
+      62%, 88%  { transform: scaleX(1); opacity: 1; }
+      99.9%     { transform: scaleX(0); opacity: 1; }
+      100%      { transform: scaleX(0); opacity: 0; }
+    }
+  </style>
+
+  
+  <circle cx="250" cy="215" r="202" fill="none" stroke="url(#goldRing)" stroke-width="7" />
+
+  
+  <g class="coin-face face-hindi">
+    <use href="#badgeBase" />
+    <rect x="132" y="198" width="5" height="62" rx="2.5" fill="#ffffff" />
+    <rect x="363" y="198" width="5" height="62" rx="2.5" fill="#ffffff" />
+    <text x="250" y="254" text-anchor="middle" fill="#ffffff" font-family="&#39;Noto Sans Devanagari&#39;, &#39;Hind&#39;, &#39;Mangal&#39;, sans-serif" font-size="68" font-weight="800" letter-spacing="1">तेजयुग</text>
+    <path d="M168,266 Q250,285 332,262" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" />
+    <text x="250" y="308" text-anchor="middle" fill="#ffffff" font-family="&#39;Noto Sans Devanagari&#39;, &#39;Hind&#39;, &#39;Mangal&#39;, sans-serif" font-size="48" font-weight="800" letter-spacing="2">न्यूज़</text>
+  </g>
+
+  
+  <g class="coin-face face-english">
+    <use href="#badgeBase" />
+    <text x="250" y="248" text-anchor="middle" fill="#ffffff" font-family="&#39;Montserrat&#39;, &#39;Arial Black&#39;, &#39;Segoe UI&#39;, sans-serif" font-size="52" font-weight="900" letter-spacing="3">TEJYUG</text>
+    <path d="M158,258 Q250,280 342,258" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" />
+    <text x="250" y="305" text-anchor="middle" fill="#ffffff" font-family="&#39;Montserrat&#39;, &#39;Arial Black&#39;, &#39;Segoe UI&#39;, sans-serif" font-size="44" font-weight="900" letter-spacing="4">NEWS</text>
+  </g>
+
+  
+  <g transform="translate(0, 12)">
+    <polygon points="75,455 112,422 388,422 425,455 388,488 112,488" fill="#ffffff" />
+    <polygon points="79,455 114,425 386,425 421,455" fill="url(#liveTop)" />
+    <polygon points="79,455 421,455 386,485 114,485" fill="url(#liveBot)" />
+    <text x="250" y="471" text-anchor="middle" fill="#ffffff" font-family="&#39;Arial Black&#39;, &#39;Segoe UI&#39;, sans-serif" font-size="42" font-weight="900" letter-spacing="4">LIVE</text>
+  </g>
+</svg>

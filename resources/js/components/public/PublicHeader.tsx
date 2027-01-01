@@ -290,13 +290,10 @@ export default function PublicHeader({ navCategories }: Props) {
             {/* ═══════════════════ MAIN HEADER ══════════════════════════ */}
             <header className="sticky top-0 z-50 border-b border-gray-200 bg-white/95 shadow-sm backdrop-blur-md dark:border-gray-800 dark:bg-gray-900/95">
                 {/* ── Primary Row: Logo + Search + Actions ─────────────── */}
-                <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4">
+                <div className="mx-auto flex h-20 max-w-7xl lg:h-24 items-center justify-between gap-4 px-4">
                     {/* Logo */}
                     <Link href="/" className="flex shrink-0 items-center">
-                        <picture className="contents">
-                            <source srcSet="/logo5.webp" type="image/webp" />
-                            <img src="/logo5.png" alt="logo" className="h-14 w-auto object-contain" />
-                        </picture>
+                        <img src="/tejyugnews-logo-svg.svg" alt="Tejyug News" width="500" height="520" className="h-20 w-auto object-contain lg:h-24" />
                     </Link>
 
                     {/* Desktop Search Bar (center) */}
@@ -452,10 +449,7 @@ export default function PublicHeader({ navCategories }: Props) {
                     <SheetHeader className="border-b border-gray-100 px-5 py-4 dark:border-gray-800">
                         <SheetTitle>
                             <Link href="/" className="flex items-center" onClick={() => setMobileOpen(false)}>
-                                <picture className="contents">
-                                    <source srcSet="/logo5.webp" type="image/webp" />
-                                    <img src="/logo5.png" alt="logo" className="h-12 w-auto object-contain" />
-                                </picture>
+                                <img src="/tejyugnews-logo-svg.svg" alt="Tejyug News" width="500" height="520" className="h-20 w-auto object-contain" />
                             </Link>
                         </SheetTitle>
                         <SheetDescription className="sr-only">Navigation menu</SheetDescription>
