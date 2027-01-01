@@ -173,7 +173,12 @@ function MoreNavTab({ categories }: { categories: Category[] }) {
 }
 
 export default function PublicHeader({ navCategories }: Props) {
-    const { auth, access } = usePage<{ auth: Auth; access: string[] }>().props;
+    const { props: { auth, access, navPages = [] }, url } = usePage<{
+        auth: Auth;
+        access: string[];
+        navPages?: { href: string; label: string }[];
+    }>();
+    const path = url.split(/[?#]/)[0];
     const accountUrl = access.length ? '/dashboard' : '/settings/profile';
     const { appearance, resolvedAppearance, updateAppearance } = useAppearance();
     const [mobileOpen, setMobileOpen] = useState(false);
@@ -289,33 +294,35 @@ export default function PublicHeader({ navCategories }: Props) {
 
             {/* ═══════════════════ MAIN HEADER ══════════════════════════ */}
             <header className="sticky top-0 z-50 border-b border-gray-200 bg-white/95 shadow-sm backdrop-blur-md dark:border-gray-800 dark:bg-gray-900/95">
-                {/* ── Primary Row: Logo + Search + Actions ─────────────── */}
-                <div className="mx-auto flex h-20 max-w-7xl lg:h-24 items-center justify-between gap-4 px-4">
+                {/* ── Primary Row: Logo + Pages + Actions ─────────────── */}
+                <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-3 px-4 sm:grid sm:grid-cols-[minmax(7rem,1fr)_minmax(0,auto)_minmax(7rem,1fr)] lg:h-24">
                     {/* Logo */}
-                    <Link href="/" className="flex shrink-0 items-center">
+                    <Link href="/" className="flex shrink-0 items-center justify-self-start">
                         <img src="/tejyugnews-logo-svg.svg" alt="Tejyug News" width="500" height="520" className="h-20 w-auto object-contain lg:h-24" />
                     </Link>
 
-                    {/* Desktop Search Bar (center) */}
-                    <div className="hidden max-w-md flex-1 md:block">
-                        <button
-                            onClick={() => setSearchOpen(true)}
-                            className="flex h-9 w-full items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 text-sm text-gray-500 transition hover:border-gray-300 hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:border-gray-600 dark:hover:bg-gray-750"
+                    {navPages.length > 0 && (
+                        <nav
+                            aria-label="Pages"
+                            className="hidden min-w-0 items-center gap-1 overflow-x-auto rounded-full border border-slate-200/80 bg-slate-50 p-1 shadow-sm [scrollbar-width:none] sm:flex dark:border-slate-700 dark:bg-slate-950/60"
                         >
-                            <Search className="size-4" />
-                            <span className="flex-1 text-left">Search articles, topics…</span>
-                            <kbd className="hidden rounded border border-gray-300 bg-white px-1.5 py-0.5 font-mono text-[10px] text-gray-400 lg:inline-block dark:border-gray-600 dark:bg-gray-700">
-                                ⌘K
-                            </kbd>
-                        </button>
-                    </div>
+                            {navPages.map(({ href, label }) => (
+                                <Link
+                                    key={href}
+                                    href={href}
+                                    aria-current={path === href ? 'page' : undefined}
+                                    className="shrink-0 whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold tracking-wide text-slate-700 transition-colors hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-red-500 aria-[current=page]:bg-red-600 aria-[current=page]:text-white lg:px-4 lg:text-sm dark:text-slate-200 dark:hover:bg-red-950 dark:hover:text-red-300 dark:aria-[current=page]:bg-red-600 dark:aria-[current=page]:text-white"
+                                >
+                                    {label}
+                                </Link>
+                            ))}
+                        </nav>
+                    )}
 
-                    {/* Actions */}
-                    <div className="flex shrink-0 items-center gap-1">
-                        {/* Mobile Search */}
+                    <div className="col-start-3 flex items-center justify-self-end gap-1">
                         <Tooltip>
                             <TooltipTrigger asChild>
-                                <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setSearchOpen(true)}>
+                                <Button variant="ghost" size="icon" aria-expanded={searchOpen} onClick={() => setSearchOpen(true)}>
                                     <Search className="size-5" />
                                     <span className="sr-only">Search</span>
                                 </Button>
@@ -511,13 +518,20 @@ export default function PublicHeader({ navCategories }: Props) {
 
                         <Separator className="my-2" />
 
-                        <p className="px-5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Pages</p>
-                        <Link href="/about-us" className="px-5 py-2.5 text-sm font-medium transition hover:bg-gray-50 dark:hover:bg-gray-800" onClick={() => setMobileOpen(false)}>
-                            About Us
-                        </Link>
-                        <Link href="/contact-us" className="px-5 py-2.5 text-sm font-medium transition hover:bg-gray-50 dark:hover:bg-gray-800" onClick={() => setMobileOpen(false)}>
-                            Contact Us
-                        </Link>
+                        {navPages.length > 0 && (
+                            <p className="px-5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Pages</p>
+                        )}
+                        {navPages.map(({ href, label }) => (
+                            <Link
+                                key={href}
+                                href={href}
+                                aria-current={path === href ? 'page' : undefined}
+                                className="px-5 py-2.5 text-sm font-medium transition hover:bg-gray-50 aria-[current=page]:text-red-600 dark:hover:bg-gray-800"
+                                onClick={() => setMobileOpen(false)}
+                            >
+                                {label}
+                            </Link>
+                        ))}
                         <Link href="/privacy-policy" className="px-5 py-2.5 text-sm font-medium transition hover:bg-gray-50 dark:hover:bg-gray-800" onClick={() => setMobileOpen(false)}>
                             Privacy Policy
                         </Link>

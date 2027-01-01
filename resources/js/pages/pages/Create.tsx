@@ -82,7 +82,7 @@ export default function CreatePage({ categories }: Props) {
         status:          'draft',
         template:        'default',
         published_at:    '',
-        show_in_menu:    false,
+        show_in_menu:    true,
         is_featured:     false,
         noindex:         false,
         order:           '0',

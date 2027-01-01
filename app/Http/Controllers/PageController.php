@@ -79,7 +79,7 @@ class PageController extends Controller
             'status'        => $validated['status'] ?? 'draft',
             'template'      => $validated['template'] ?? 'default',
             'published_at'  => $this->resolvePublishDate($validated),
-            'show_in_menu'  => $validated['show_in_menu'] ?? false,
+            'show_in_menu'  => $validated['show_in_menu'] ?? true,
             'is_featured'     => $validated['is_featured'] ?? false,
             'noindex'         => $validated['noindex'] ?? false,
             'order'           => $validated['order'] ?? 0,

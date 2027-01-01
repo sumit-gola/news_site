@@ -143,3 +143,25 @@ test('sitemap and initial HTML respect indexing and sharing settings', function 
         \Illuminate\Support\Facades\File::deleteDirectory($root);
     }
 });
+
+test('the public header menu follows page visibility, publication dates and order', function () {
+    $this->actingAs($this->manager);
+    foreach ([
+        ['title' => 'About Us', 'order' => 2],
+        ['title' => 'Contact Us', 'order' => 1],
+        ['title' => 'Hidden', 'show_in_menu' => false],
+        ['title' => 'Draft', 'status' => 'draft'],
+        ['title' => 'Later', 'published_at' => now()->addDay()->toDateTimeString()],
+    ] as $page) {
+        $this->post('/pages', $page + ['status' => 'published'])->assertSessionHasNoErrors();
+    }
+
+    $this->get('/')->assertInertia(fn (Assert $page) => $page
+        ->has('navPages', 2)
+        ->where('navPages.0.label', 'Contact Us')
+        ->where('navPages.1.href', '/page/about-us'));
+    Page::where('slug', 'contact-us')->update(['show_in_menu' => false]);
+    $this->get('/page/about-us')->assertInertia(fn (Assert $page) => $page
+        ->has('navPages', 1)
+        ->where('navPages.0.label', 'About Us'));
+});

@@ -60,7 +60,7 @@ test('homepage category cards keep the latest four published articles without lo
 
     $queries = DB::getQueryLog();
     DB::disableQueryLog();
-    expect($queries)->toHaveCount(4);
+    expect($queries)->toHaveCount(5); // Includes one ordered lookup for the page menu.
 
     $response->assertInertia(fn (Assert $page) => $page
         ->reloadOnly('editorPicks', fn (Assert $block) => $block

@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\Category;
 use App\Models\Comment;
+use App\Models\Page;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
@@ -66,6 +67,13 @@ class HandleInertiaRequests extends Middleware
             'comments' => fn () => [
                 'pendingCount' => $user?->hasPermission('comments.manage') ? $this->pendingCommentCount() : 0,
             ],
+            'navPages' => fn () => $request->routeIs('home', 'news.*', 'public.*')
+                ? Page::published()->inMenu()->orderBy('order')->orderBy('title')->orderBy('id')
+                    ->toBase()->get(['title', 'slug'])->map(fn ($page) => [
+                        'label' => $page->title,
+                        'href' => route('public.page.show', $page->slug, false),
+                    ])->all()
+                : [],
             'navCategories' => fn () => $request->routeIs('public.page.show') ? $this->navCategories() : [],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
