@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -149,28 +150,26 @@ class PublicController extends Controller
             ->get(['id', 'parent_id', 'user_id', 'body', 'guest_name', 'created_at'])
             ->map(fn (Comment $c) => $this->serializeComment($c, true));
 
-        // The editor also stores the raw featured image path as a default OG image.
-        $custom = trim((string) $article->meta?->og_image);
-        $image = $custom && $custom !== $article->featured_image
-            ? $custom
-            : (trim((string) $article->thumbnail) ?: ($article->featured_image_url ?: '/logo5.png'));
-        if (str_starts_with($image, '//')) {
-            $image = request()->getScheme().':'.$image;
-        } elseif (! Str::startsWith($image, ['https://', 'http://', '/', 'storage/'])) {
-            $image = 'storage/'.$image;
-        }
+        $custom = $this->shareImageUrl($article->meta?->og_image);
+        $featured = $this->shareImageUrl($article->featured_image);
+        // The editor also saves the featured image as the default OG image.
+        $image = ($custom !== $featured ? $custom : null)
+            ?? $this->shareImageUrl($article->thumbnail)
+            ?? $featured
+            ?? url('/logo5.png');
         $summary = trim((string) $article->meta?->meta_description) ?: (trim((string) $article->excerpt) ?: $article->content);
 
         $preview = [
             'title' => trim((string) $article->meta?->meta_title) ?: $article->title,
             'description' => Str::of(html_entity_decode(strip_tags($summary), ENT_QUOTES | ENT_HTML5, 'UTF-8'))->squish()->limit(200)->toString(),
-            'image' => url($image),
+            'image' => $image,
+            'imageInfo' => $this->shareImageInfo($image),
             'url' => url(trim((string) $article->meta?->canonical_url) ?: request()->url()),
             'site' => config('app.name'),
         ];
 
         // Give WhatsApp a fresh link only when the preview metadata changes.
-        $version = substr(hash('sha256', json_encode($preview, JSON_THROW_ON_ERROR)), 0, 12);
+        $version = substr(hash('sha256', 'article-preview-v2:'.json_encode($preview, JSON_THROW_ON_ERROR)), 0, 12);
 
         return Inertia::render('public/ArticleShow', [
             'preview' => $preview,
@@ -413,6 +412,45 @@ class PublicController extends Controller
     }
 
     // ─── Helper ───────────────────────────────────────────────────────────────
+
+    private function shareImageUrl(?string $value): ?string
+    {
+        $path = trim((string) $value);
+        if ($path === '') {
+            return null;
+        }
+        if (str_starts_with($path, '//')) {
+            return request()->getScheme().':'.$path;
+        }
+        if (Str::startsWith($path, ['https://', 'http://', '/', 'storage/'])) {
+            return url($path);
+        }
+
+        return asset('storage/'.$path);
+    }
+
+    private function shareImageInfo(string $url): ?array
+    {
+        // Only inspect local public uploads. Never fetch a remote URL during page rendering.
+        $prefix = asset('storage').'/';
+        if (! str_starts_with($url, $prefix)) {
+            return null;
+        }
+
+        $relative = rawurldecode(Str::before(Str::after($url, $prefix), '?'));
+        if (str_contains($relative, "\0")) {
+            return null;
+        }
+        $root = realpath(Storage::disk('public')->path(''));
+        $file = $root ? realpath($root.DIRECTORY_SEPARATOR.$relative) : false;
+        if (! $file || ! str_starts_with($file, $root.DIRECTORY_SEPARATOR) || ! is_file($file)) {
+            return null;
+        }
+
+        $size = @getimagesize($file);
+
+        return $size ? ['width' => $size[0], 'height' => $size[1], 'type' => $size['mime']] : null;
+    }
 
     private function articleSidebar(Article $article): array
     {

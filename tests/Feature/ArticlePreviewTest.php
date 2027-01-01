@@ -47,3 +47,30 @@ test('article previews are present in the initial HTML without JavaScript', func
         ->assertSee('property="og:description" content="Custom summary"', false)
         ->assertSee('name="twitter:image" content="https://example.com/custom.jpg"', false);
 });
+
+test('the initial share markup identifies the uploaded thumbnail and its actual dimensions', function () {
+    $this->withoutVite();
+    $disk = \Illuminate\Support\Facades\Storage::fake('public');
+    $disk->put('articles/share.png', file_get_contents(public_path('logo5.png')));
+    [$width, $height] = getimagesize($disk->path('articles/share.png'));
+    $article = Article::create([
+        'user_id' => User::factory()->create()->id,
+        'title' => 'Share preview',
+        'slug' => 'share-preview',
+        'content' => 'Story',
+        'thumbnail' => 'articles/share.png',
+        'featured_image' => asset('storage/articles/featured.jpg'),
+        'status' => 'published',
+        'published_at' => now(),
+    ]);
+    $article->meta()->create(['og_image' => 'articles/featured.jpg']);
+    $image = asset('storage/articles/share.png');
+
+    $this->get('/news/share-preview')->assertOk()
+        ->assertSee('property="og:image" content="'.$image.'"', false)
+        ->assertSee('property="og:image:width" content="'.$width.'"', false)
+        ->assertSee('property="og:image:height" content="'.$height.'"', false)
+        ->assertSee('property="og:image:type" content="image/png"', false)
+        ->assertSee('rel="image_src" href="'.$image.'"', false)
+        ->assertDontSee('<img src="/logo5.webp"', false);
+});

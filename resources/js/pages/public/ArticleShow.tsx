@@ -11,7 +11,7 @@ type RelatedArticle = Pick<ArticleCard, 'id' | 'title' | 'slug' | 'featured_imag
 
 interface Props {
     whatsappUrl: string;
-    preview: { title: string; description: string; image: string; url: string; site: string };
+    preview: { title: string; description: string; image: string; imageInfo?: { width: number; height: number; type: string } | null; url: string; site: string };
     article: Article;
     related: RelatedArticle[];
     trending: Pick<ArticleCard, 'id' | 'title' | 'slug'>[];
@@ -94,6 +94,10 @@ export default function ArticleShow({ whatsappUrl, preview, article, related, tr
                 <meta property="og:description" content={preview.description} />
                 <meta property="og:url" content={preview.url} />
                 <meta property="og:image" content={preview.image} />
+                {preview.imageInfo && <meta property="og:image:type" content={preview.imageInfo.type} />}
+                {preview.imageInfo && <meta property="og:image:width" content={String(preview.imageInfo.width)} />}
+                {preview.imageInfo && <meta property="og:image:height" content={String(preview.imageInfo.height)} />}
+                <link rel="image_src" href={preview.image} />
                 <meta property="og:image:alt" content={article.title} />
                 <meta name="twitter:card" content="summary_large_image" />
                 <meta name="twitter:title" content={preview.title} />

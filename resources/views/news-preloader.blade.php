@@ -11,7 +11,12 @@
         transition: opacity 160ms ease-out;
     }
     .dark #news-boot { background: #030712; }
-    #news-boot img { width: 176px; height: 80px; object-fit: contain; }
+    #news-boot::before {
+        content: "";
+        width: 176px;
+        height: 80px;
+        background: url('/logo5.webp') center / contain no-repeat;
+    }
     #news-boot::after {
         content: "";
         height: 3px;
@@ -24,9 +29,7 @@
         #news-boot, #news-boot::after { animation: none; transition: none; }
     }
 </style>
-<div id="news-boot" role="status" aria-label="Loading Tejyug News">
-    <img src="/logo5.webp" alt="Tejyug News" width="176" height="80">
-</div>
+<div id="news-boot" role="status" aria-label="Loading Tejyug News"></div>
 <noscript><style>#news-boot { display: none } #news-retry { display: block }</style></noscript>
 <section id="news-retry" class="mx-auto max-w-3xl space-y-4 p-6" hidden>
     <nav><a href="/">Tejyug News</a> · <a href="/news">Latest news</a></nav>
