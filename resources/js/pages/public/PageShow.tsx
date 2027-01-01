@@ -1,6 +1,5 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { ArrowLeft, Calendar, Eye } from 'lucide-react';
-import ShareButtons from '@/components/public/ShareButtons';
+import { ArrowLeft } from 'lucide-react';
 
 import PublicLayout from '@/layouts/public-layout';
 import type { Category, Page } from '@/types';
@@ -24,11 +23,6 @@ function RelatedCard({ page }: { page: Page }) {
                 <h4 className="line-clamp-2 text-sm font-semibold leading-snug group-hover:text-red-600 dark:group-hover:text-red-400">
                     {page.title}
                 </h4>
-                {page.published_at && (
-                    <p className="mt-1 text-xs text-gray-400">
-                        {new Date(page.published_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                    </p>
-                )}
             </div>
         </Link>
     );
@@ -111,37 +105,11 @@ export default function PageShow({ page, related }: Props) {
                             <p className="mt-3 text-lg text-gray-600 dark:text-gray-400">{page.excerpt}</p>
                         )}
 
-                        {/* Meta row */}
-                        <div className="mt-4 flex flex-wrap items-center gap-4 border-b border-gray-200 pb-4 text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
-                            {page.author && (
-                                <span className="font-medium text-gray-700 dark:text-gray-300">{page.author.name}</span>
-                            )}
-                            {page.published_at && (
-                                <span className="flex items-center gap-1.5">
-                                    <Calendar className="size-4" />
-                                    {new Date(page.published_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
-                                </span>
-                            )}
-                            <span className="flex items-center gap-1.5">
-                                <Eye className="size-4" /> {page.views.toLocaleString()} views
-                            </span>
-                        </div>
-
-                        {/* Share */}
-                        <div className="mt-4">
-                            <ShareButtons title={page.title} url={canonical} />
-                        </div>
-
                         {/* Page content */}
                         <div
                             className="article-content prose prose-gray dark:prose-invert mt-6 max-w-none"
                             dangerouslySetInnerHTML={{ __html: page.content ?? '' }}
                         />
-
-                        {/* Share (bottom) */}
-                        <div className="mt-8 border-t border-gray-200 pt-6 dark:border-gray-700">
-                            <ShareButtons title={page.title} url={canonical} />
-                        </div>
 
                         {/* Back link */}
                         <Link href="/" className="mt-8 inline-flex items-center gap-1.5 text-sm font-medium text-gray-600 transition hover:text-red-600 dark:text-gray-400 dark:hover:text-red-400">
