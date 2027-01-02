@@ -46,10 +46,10 @@ class ProfileController extends Controller
         \Illuminate\Support\Facades\DB::transaction(function () use ($user) {
             \App\Models\Role::where('name', 'admin')->lockForUpdate()->first();
             abort_if($user->refresh()->isAdmin(), 403, 'Transfer administrator access before deleting this account.');
-            Auth::logout();
             $user->delete();
         });
 
+        Auth::logoutCurrentDevice();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 

@@ -8,6 +8,7 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -138,9 +139,10 @@ class UserController extends Controller
     {
         abort_unless(auth()->user()->canManageAccount($user), 403);
 
-        $name = $user->name;
-        ActivityLog::record('deleted', "Deleted user {$name}", $user);
-        $user->delete();
+        DB::transaction(function () use ($user) {
+            ActivityLog::record('deleted', "Deleted user {$user->name}", $user);
+            $user->delete();
+        });
 
         return back()->with('success', 'User deleted successfully.');
     }
@@ -156,9 +158,11 @@ class UserController extends Controller
         ]);
 
         $users = User::with(['roles.permissions', 'permissions'])->whereKey($request->input('ids'))->get();
-        foreach ($users as $user) {
-            $this->destroy($user);
-        }
+        DB::transaction(function () use ($users) {
+            foreach ($users as $user) {
+                $this->destroy($user);
+            }
+        });
 
         return back()->with('success', $users->count().' users deleted.');
     }

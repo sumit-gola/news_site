@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 
 #[Fillable(['name', 'email', 'password', 'status'])]
@@ -32,9 +33,35 @@ class User extends Authenticatable
         });
 
         static::deleting(function (User $user) {
+            $user->transferContent();
             $user->roles()->detach();
             $user->permissions()->detach();
         });
+    }
+
+    public function delete()
+    {
+        return $this->getConnection()->transaction(fn () => parent::delete());
+    }
+
+    private function transferContent(): void
+    {
+        $owner = static::query()->whereKeyNot($this->getKey())
+            ->where('status', 'active')
+            ->whereHas('roles', fn ($roles) => $roles->whereIn('name', ['super_admin', 'superadmin']))
+            ->orderBy('id')->lockForUpdate()->first();
+
+        // Include trashed content without changing publication or deletion timestamps.
+        foreach (['articles' => 'user_id', 'pages' => 'user_id', 'media' => 'user_id', 'advertisements' => 'created_by'] as $table => $column) {
+            $records = $this->getConnection()->table($table)->where($column, $this->getKey());
+            if ($owner) {
+                $records->update([$column => $owner->getKey()]);
+            } elseif ($records->exists()) {
+                throw ValidationException::withMessages([
+                    'user' => 'Assign another active superadmin to receive this content before deleting the account.',
+                ]);
+            }
+        }
     }
 
     public function canManageAccount(User $target): bool
