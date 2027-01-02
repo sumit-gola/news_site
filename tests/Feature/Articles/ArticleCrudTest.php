@@ -305,6 +305,34 @@ class ArticleCrudTest extends TestCase
         }
     }
 
+    public function test_admin_can_reassign_an_article_only_to_an_active_user(): void
+    {
+        $article = $this->createArticle();
+        $user = User::factory()->create();
+        $url = "/articles/{$article->id}";
+        $fields = $article->only('title', 'content');
+        $this->actingAs($this->admin)->put($url, $fields + ['author_id' => $user->id])
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame($user->id, $article->fresh()->user_id);
+
+        $inactive = User::factory()->create(['status' => 'inactive']);
+        $this->put($url, $fields + ['author_id' => $inactive->id])->assertSessionHasErrors('author_id');
+        $this->put($url, $fields)->assertSessionHasNoErrors();
+        $this->assertSame($user->id, $article->fresh()->user_id);
+    }
+
+    public function test_author_can_edit_own_draft_but_cannot_transfer_it(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole('author');
+        $article = $this->createArticle(['user_id' => $user->id]);
+        $url = "/articles/{$article->id}";
+        $fields = $article->only('title', 'content');
+        $this->actingAs($user)->put($url, $fields)->assertRedirect()->assertSessionHasNoErrors();
+        $this->put($url, $fields + ['author_id' => $this->admin->id])->assertForbidden();
+        $this->assertSame($user->id, $article->fresh()->user_id);
+    }
+
     private function createArticle(array $attributes = []): Article
     {
         return Article::create(array_replace([

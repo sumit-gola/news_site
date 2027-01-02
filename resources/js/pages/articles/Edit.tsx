@@ -17,7 +17,7 @@ import {
     X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';  
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -29,6 +29,7 @@ import type { Article, BreadcrumbItem, Category, Tag as TagType } from '@/types'
 
 type Props = {
     article: Article;
+    authors: { id: number; name: string }[] | null;
     categories: Category[];
     tags: TagType[];
     languages: Record<string, string>;
@@ -49,8 +50,9 @@ const STATUS_STYLE: Record<string, string> = {
     rejected:  'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
 };
 
-export default function EditArticle({ article, categories, tags, languages = { en: 'English', hi: 'हिंदी' } }: Props) {
-    const { data, setData, transform, post, processing, errors } = useForm<ArticleFormData>({
+export default function EditArticle({ article, authors, categories, tags, languages = { en: 'English', hi: 'हिंदी' } }: Props) {
+    const { data, setData, transform, post, processing, errors } = useForm<ArticleFormData & { author_id: string }>({
+        author_id:                String(article.user_id ?? ''),
         title:                    article.title,
         slug:                     article.slug,
         content:                  article.content,
@@ -146,7 +148,11 @@ export default function EditArticle({ article, categories, tags, languages = { e
         event.preventDefault();
         if (processing || bodyImageUploading) return;
 
-        transform((form) => ({ ...form, _method: 'PUT' }));
+        transform(({ author_id, ...form }) => ({
+            ...form,
+            ...(authors && author_id !== String(article.user_id ?? '') ? { author_id } : {}),
+            _method: 'PUT',
+        }));
         post(`/articles/${article.id}`, { forceFormData: true });
     };
 
@@ -292,6 +298,27 @@ export default function EditArticle({ article, categories, tags, languages = { e
                                         {article.status}
                                     </span>
                                 </div>
+
+                                {authors && (
+                                    <label className="grid gap-1.5 text-xs font-medium">
+                                        Author
+                                        <select
+                                            className="w-full rounded border bg-background px-2 py-2 text-sm"
+                                            value={data.author_id}
+                                            onChange={(event) => setData('author_id', event.target.value)}
+                                        >
+                                            {!authors.some((user) => user.id === article.user_id) && (
+                                                <option value={article.user_id ?? ''}>
+                                                    {article.user_id ? 'Current author (inactive)' : 'Unassigned'}
+                                                </option>
+                                            )}
+                                            {authors.map((user) => (
+                                                <option key={user.id} value={user.id}>{user.name} (#{user.id})</option>
+                                            ))}
+                                        </select>
+                                        {errors.author_id && <span className="text-red-600">{errors.author_id}</span>}
+                                    </label>
+                                )}
 
                                 {/* Language */}
                                 <div className="grid grid-cols-2 gap-1.5">

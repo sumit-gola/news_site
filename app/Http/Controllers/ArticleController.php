@@ -255,6 +255,9 @@ class ArticleController extends Controller
         $this->authorize('update', $article);
 
         return Inertia::render('articles/Edit', [
+            'authors' => auth()->user()->can('changeAuthor', $article)
+                ? User::where('status', 'active')->orderBy('name')->get(['id', 'name'])
+                : null,
             'article'    => $article->load(['meta', 'categories', 'tags']),
             'categories' => Category::active()->whereNull('parent_id')->with('children.children')->orderBy('order')->get(),
             'tags'       => Tag::orderBy('name')->get(['id', 'name', 'slug']),
@@ -269,7 +272,12 @@ class ArticleController extends Controller
     {
         $this->authorize('update', $article);
 
-        $validated = $request->validate($this->articleRules($article));
+        $rules = $this->articleRules($article);
+        if ($request->has('author_id')) {
+            $this->authorize('changeAuthor', $article);
+            $rules['author_id'] = ['required', 'integer', Rule::exists('users', 'id')->where('status', 'active')];
+        }
+        $validated = $request->validate($rules);
 
         // Store uploaded images (preserve existing if no new file uploaded)
         $thumbnailPath = $this->storeImage($request->file('thumbnail'), $validated['thumbnail'] ?? $article->thumbnail);
@@ -284,7 +292,12 @@ class ArticleController extends Controller
         $validated['featured_image'] = $featuredPath;
 
         // Update article
-        $article->update($this->buildArticlePayload($validated, $article));
+        $payload = $this->buildArticlePayload($validated, $article);
+        $previousAuthor = $article->user_id;
+        if (isset($validated['author_id'])) {
+            $payload['user_id'] = (int) $validated['author_id'];
+        }
+        $article->update($payload);
 
         // Update metadata
         $article->meta()->updateOrCreate([], $this->buildMetaPayload($validated, $article->excerpt));
@@ -297,7 +310,9 @@ class ArticleController extends Controller
         // Sync tags
         $this->syncTags($article, $validated['tag_names'] ?? null);
 
-        ActivityLog::record('updated', 'updated', $article);
+        ActivityLog::record('updated', 'updated', $article, $previousAuthor !== $article->user_id
+            ? ['previous_author_id' => $previousAuthor, 'author_id' => $article->user_id]
+            : null);
 
         return back()->with('success', 'Article updated successfully.');
     }

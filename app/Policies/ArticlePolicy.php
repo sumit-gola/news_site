@@ -43,6 +43,11 @@ class ArticlePolicy
                 && ($user->hasPermission('articles.edit_own') || $user->hasPermission('articles.manage_own')));
     }
 
+    public function changeAuthor(User $user, Article $article): bool
+    {
+        return $user->isAdmin() && $user->hasPermission('articles.edit');
+    }
+
     public function delete(User $user, Article $article): bool
     {
         return ($this->withinScope($user, $article) && $user->hasPermission('articles.delete'))

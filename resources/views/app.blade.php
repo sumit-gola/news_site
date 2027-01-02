@@ -7,6 +7,7 @@
             function gtag(){dataLayer.push(arguments);}
             gtag('js', new Date());
         </script>
+        <meta name="google-site-verification" content="VC_ZZW_4C-L68emuAYRfwz4JSZfRdCWup7qunoHLquo" />
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         @if ($page['component'] === 'public/ArticleShow')
