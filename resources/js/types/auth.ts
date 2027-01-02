@@ -121,7 +121,7 @@ export type Page = {
     featured_image_url: string | null;
     category_id: number | null;
     category?: Category | null;
-    user_id: number;
+    user_id: number | null;
     author?: User | null;
     status: 'draft' | 'published';
     template: 'default' | 'full-width' | 'landing';
@@ -142,8 +142,8 @@ export type Article = {
     slug: string;
     excerpt: string | null;
     content: string;
-    user_id: number;
-    author?: User;
+    user_id: number | null;
+    author?: User | null;
     author_slug?: string | null;
     language?: string | null;
     thumbnail?: string | null;
