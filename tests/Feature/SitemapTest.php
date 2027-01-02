@@ -39,12 +39,31 @@ class SitemapTest extends TestCase
         $this->article('undated', ['published_at' => null]);
         $this->article('reprint')->meta()->create(['canonical_url' => 'https://other.example/story']);
         $xml = $this->xml();
-        $this->assertSame(1, substr_count($xml, '<url>'));
+        $this->assertSame(2, substr_count($xml, '<url>'));
+        $this->assertStringContainsString('/news/reprint</loc>', $xml);
         $this->assertStringContainsString('<loc>https://example.org/news/story</loc><lastmod>'.$article->updated_at->toAtomString(), $xml);
         $news = $this->xml('news-sitemap');
+        $this->assertStringNotContainsString('/news/reprint', $news);
         $this->assertStringContainsString('<news:name>A &amp; B</news:name><news:language>hi', $news);
         $this->assertStringContainsString('<news:title>A &amp; B &lt;news&gt; हिंदी', $news);
         $this->assertStringContainsString('<news:publication_date>'.$article->published_at->toAtomString(), $news);
+    }
+
+    public function test_archive_includes_all_5670_published_routes_across_chunks(): void
+    {
+        $author = User::factory()->create();
+        foreach (array_chunk(range(1, 5670), 100) as $ids) {
+            Article::insert(array_map(fn ($id) => [
+                'user_id' => $author->id, 'title' => 'Story', 'content' => 'Body',
+                'slug' => "story-$id", 'status' => 'published', 'published_at' => now()->subDays(5),
+            ], $ids));
+        }
+
+        $this->artisan('sitemap:generate')->assertSuccessful();
+        $xml = $this->xml();
+        preg_match_all('~<loc>(.*?)</loc>~', $xml, $matches);
+        $this->assertCount(5670, array_unique($matches[1]));
+        $this->assertSame(5670, substr_count($xml, '<url>'));
     }
 
     public function test_cached_pages_change_only_after_commit(): void

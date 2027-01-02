@@ -78,7 +78,7 @@ class SitemapService
 
             $query = Article::published()->reorder()->where('published_at', '<=', $now)
                 ->select(['id', 'slug', 'title', 'published_at', 'updated_at'])
-                ->with('meta:article_id,canonical_url');
+                ->when($news, fn ($builder) => $builder->with('meta:article_id,canonical_url'));
 
             if ($news) {
                 $query->where('published_at', '>', $now->subHours(48));
@@ -137,7 +137,8 @@ class SitemapService
 
         foreach ($articles as $article) {
             $url = $this->url('news.show', $article->slug);
-            $canonical = trim((string) $article->meta?->canonical_url);
+            // The archive lists every public route, including imported articles.
+            $canonical = $news ? trim((string) $article->meta?->canonical_url) : '';
             if ($canonical !== '' && $canonical !== $url) {
                 continue;
             }
