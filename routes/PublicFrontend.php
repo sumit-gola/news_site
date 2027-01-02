@@ -3,7 +3,13 @@
 use App\Http\Controllers\CommentController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\PublicController;
+use App\Http\Controllers\SitemapController;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/robots.txt', [SitemapController::class, 'robots']);
+Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap.index');
+Route::get('/{feed}.xml', [SitemapController::class, 'show'])
+    ->where('feed', '(sitemap-articles|news-sitemap)(-[1-9][0-9]*)?')->name('sitemap.show');
 
 // ── Public Frontend Routes ────────────────────────────────────────────────────
 

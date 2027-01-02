@@ -132,11 +132,11 @@ class PublicController extends Controller
 
     public function show(Article $article): Response|RedirectResponse
     {
-        if ($article->status !== 'published') {
+        if (! $article->isPublished() || $article->published_at->isFuture()) {
             return redirect()->route('home');
         }
 
-        $article->increment('views');
+        Article::withoutTimestamps(fn () => $article->increment('views'));
         $article->load(['author:id,name', 'categories:id,name,color,slug', 'tags:id,name,slug', 'meta']);
 
         $sidebar = $this->articleSidebar($article);

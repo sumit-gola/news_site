@@ -370,7 +370,7 @@ class ArticleController extends Controller
         $article->update([
             'status'       => 'published',
             'approved_by'  => $user->id,
-            'published_at' => now(),
+            'published_at' => $article->published_at?->isFuture() ? $article->published_at : now(),
         ]);
 
         ActivityLog::record('approved', 'approved', $article);
@@ -413,7 +413,7 @@ class ArticleController extends Controller
         $article->update([
             'status'       => 'published',
             'approved_by'  => $user->id,
-            'published_at' => now(),
+            'published_at' => $article->published_at?->isFuture() ? $article->published_at : now(),
         ]);
 
         ActivityLog::record('published', 'published', $article);
@@ -452,7 +452,7 @@ class ArticleController extends Controller
                     $article->update([
                         'status' => 'published',
                         'approved_by' => $user->id,
-                        'published_at' => now(),
+                        'published_at' => $article->published_at?->isFuture() ? $article->published_at : now(),
                     ]);
                     ActivityLog::record('published', 'bulk published', $article, ['bulk' => true]);
                     $count++;
@@ -601,7 +601,7 @@ class ArticleController extends Controller
             'content'        => $content,
             'thumbnail'      => $this->normalizeOptionalValue($validated['thumbnail'] ?? null),
             'featured_image' => $this->normalizeOptionalValue($validated['featured_image'] ?? null),
-            'published_at'   => $validated['published_at'] ?? null,
+            'published_at'   => $validated['published_at'] ?? $article?->published_at,
         ];
     }
 

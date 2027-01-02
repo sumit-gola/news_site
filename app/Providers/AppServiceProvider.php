@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Models\Article;
+use App\Models\ArticleMeta;
+use App\Observers\SitemapObserver;
 use App\Models\Category;
 use App\Policies\ArticlePolicy;
 use App\Policies\CategoryPolicy;
@@ -39,6 +41,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->registerPolicies();
+        Article::observe(SitemapObserver::class);
+        ArticleMeta::observe(SitemapObserver::class);
         $this->configureDefaults();
     }
 

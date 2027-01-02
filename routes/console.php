@@ -2,6 +2,10 @@
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
+
+Schedule::command('sitemap:generate')->hourly()->withoutOverlapping();
+Schedule::command('sitemap:generate --if-needed')->everyMinute()->skip(fn () => now()->minute === 0)->withoutOverlapping();
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());

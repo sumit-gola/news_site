@@ -86,7 +86,7 @@ class Article extends Model
     public function scopePublished($query)
     {
         return $query->where('status', 'published')
-                     ->whereNotNull('published_at')
+                     ->where('published_at', '<=', now())
                      ->orderByDesc('published_at');
     }
 
