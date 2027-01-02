@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Article;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -90,7 +91,7 @@ class SitemapService
 
             $pages = [];
             $generation = (string) Str::uuid();
-            foreach ($this->split($query->lazyById(500), $news) as $i => $blocks) {
+            foreach ($this->split($this->newestFirst($query), $news) as $i => $blocks) {
                 $feed = $prefix.($i ? '-'.($i + 1) : '');
                 $pages[$feed] = $generation.':'.$feed;
                 Cache::put($pages[$feed], $blocks, 3700);
@@ -122,6 +123,23 @@ class SitemapService
         }
 
         return null;
+    }
+
+    private function newestFirst(Builder $query): \Generator
+    {
+        $query->orderByDesc('published_at')->orderByDesc('id');
+        $last = null;
+        do {
+            $page = clone $query;
+            if ($last) {
+                // Continue past the last row even when many articles share a publication time.
+                $page->where(fn ($q) => $q->where('published_at', '<', $last->published_at)
+                    ->orWhere(fn ($tie) => $tie->where('published_at', $last->published_at)->where('id', '<', $last->id)));
+            }
+            $batch = $page->limit(500)->get();
+            yield from $batch;
+            $last = $batch->last();
+        } while ($batch->count() === 500);
     }
 
     private function split(iterable $articles, bool $news): \Generator

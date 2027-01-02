@@ -126,13 +126,16 @@ class SitemapTest extends TestCase
     public function test_split_by_count_and_uncompressed_bytes_and_rebuild(): void
     {
         config(['sitemap.article_limit' => 2, 'sitemap.news_limit' => 2]);
+        $this->freezeSecond();
         $this->article('one');
         $this->article('two');
-        $this->article('three');
+        $this->article('three', ['published_at' => now()->subHour()]);
         $this->artisan('sitemap:generate')->assertSuccessful();
         $this->assertSame(4, substr_count($this->xml('sitemap'), '<sitemap>'));
         foreach (['sitemap-articles', 'news-sitemap'] as $feed) {
-            $this->assertSame(2, substr_count($this->xml($feed), '<url>'));
+            $first = $this->xml($feed);
+            $this->assertSame(2, substr_count($first, '<url>'));
+            $this->assertMatchesRegularExpression('~/news/two</loc>.*?/news/one</loc>~s', $first);
             $this->assertStringContainsString('/news/three', $this->xml($feed.'-2'));
         }
         config(['sitemap.byte_limit' => 265]);
